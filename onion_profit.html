@@ -122,6 +122,38 @@
 
     .note { font-size: 12px; color: #777; margin-top: 8px; line-height: 1.7; }
     .empty { text-align: center; color: #999; padding: 30px 10px; }
+
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .mode-tab {
+      flex: 1;
+      padding: 11px 10px;
+      border-radius: 10px;
+      border: 2px solid #c8e0c4;
+      background: #fff;
+      color: #2e5c28;
+      font-size: 15px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .mode-tab.active { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    body.mode-sim .mode-tab.active { background: #6a3fa0; border-color: #6a3fa0; }
+    body.mode-sim header { background: #4a2a75; }
+    .sim-badge { display: none; font-size: 12px; background: #fff; color: #4a2a75; border-radius: 10px; padding: 2px 9px; font-weight: 800; }
+    body.mode-sim .sim-badge { display: inline-block; }
+
+    tr.current-cond td { background: #f2f9f0; }
+    .cond-badge { display: inline-block; font-size: 11px; background: #2e7d32; color: #fff; border-radius: 8px; padding: 1px 7px; margin-left: 4px; }
+    td.memo { text-align: left; white-space: normal; min-width: 140px; color: #666; font-size: 12px; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-danger { color: #c0392b; border-color: #f0c4be; }
+
+    .history-form { margin-top: 12px; padding: 12px; border: 1.5px dashed #c8e0c4; border-radius: 10px; background: #fafdf9; }
+    .history-form input[type="date"], .history-form input[type="text"] {
+      width: 100%; padding: 8px 10px; border: 1.5px solid #c8e0c4; border-radius: 8px; font-size: 15px; font-family: inherit;
+    }
+    .form-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .diff-note { font-size: 12px; color: #4a2a75; margin: -6px 0 12px; }
   </style>
 </head>
 <body>
@@ -129,14 +161,39 @@
 <header>
   <a class="btn-back" href="admin.html">← 管理画面</a>
   <div class="header-title">💴 玉ねぎ収支レポート</div>
+  <span class="sim-badge">シミュレーション中</span>
 </header>
 
 <main>
-  <div class="card">
-    <div class="section-title">計算の条件</div>
+  <div class="mode-tabs">
+    <button type="button" class="mode-tab" data-mode="actual" onclick="setMode('actual')">📒 実績</button>
+    <button type="button" class="mode-tab" data-mode="sim" onclick="setMode('sim')">🧪 シミュレーション</button>
+  </div>
+
+  <!-- 実績モード：計算の条件の履歴 -->
+  <div class="card" id="actualCard">
+    <div class="section-title">計算の条件の履歴（実績）</div>
+    <div class="note" style="margin:0 0 8px;">
+      実際の単価・時給を「いつから」と一緒に記録します。日報は、その日に当てはまる条件で計算します。
+      単価が変わったら「＋ 条件を追加」で変わった日から登録してください（過去の記録は書き換えずに残ります）。
+    </div>
+    <div class="table-wrap" id="historyArea"><div class="empty">読み込み中...</div></div>
+    <div style="margin-top:10px;">
+      <button type="button" class="btn btn-primary" onclick="openHistoryForm(null)">＋ 条件を追加</button>
+    </div>
+    <div id="historyForm" class="history-form" style="display:none;"></div>
+  </div>
+
+  <!-- シミュレーションモード：自由に変えられる条件 -->
+  <div class="card" id="simCard">
+    <div class="section-title">計算の条件（シミュレーション）</div>
+    <div class="note" style="margin:0 0 8px;">
+      単価や時給を変えると、同じ期間の日報で「もしこの条件だったら」を計算します。ここで変えても実績の記録は変わりません。
+    </div>
     <div class="settings-grid" id="settingsGrid"></div>
     <div class="note">
       変更した条件はこのパソコン（ブラウザ）に保存され、次回も同じ条件で表示されます。
+      <button type="button" class="btn" style="margin-left:6px;" onclick="copyLatestActual()">最新の実績の条件を読み込む</button>
       <button type="button" class="btn" style="margin-left:6px;" onclick="resetSettings()">初期値に戻す</button>
     </div>
   </div>
@@ -194,8 +251,55 @@
     { key: 'costRainbow',  label: 'レインボー 仕入値（円/kg）',    note: '使ったかず(kg)にかける' },
   ];
 
-  let settings = loadSettings();
+  // 実績の条件の履歴（onion_profit_conditions）の列名 ⇔ 画面の項目
+  const DB_COLS = {
+    wage: 'wage', priceJapan: 'price_japan', priceChina: 'price_china',
+    priceRainbow: 'price_rainbow', costRainbow: 'cost_rainbow',
+  };
+  const MODE_KEY = 'onionProfitMode';
+
+  let settings = loadSettings();   // シミュレーションの条件
   let reports = [];   // [{ date, data }]
+  let history = [];   // 実績の条件 [{ id, effective_from, wage, ..., memo }]（古い順）
+  let historyError = false;
+  let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'sim' ? 'sim' : 'actual'; } catch { return 'actual'; } })();
+
+  function condFromRow(h) {
+    const c = {};
+    Object.entries(DB_COLS).forEach(([k, col]) => { c[k] = Number(h[col]) || 0; });
+    return c;
+  }
+
+  // 日付に当てはまる実績の条件（その日以前で一番新しいもの）。記録より前の日は一番古い条件を使い、警告を出す
+  function actualCondFor(date) {
+    if (!history.length) return null;
+    let found = null;
+    history.forEach(h => { if (h.effective_from <= date) found = h; });
+    return found ? { cond: condFromRow(found), row: found, before: false }
+                 : { cond: condFromRow(history[0]), row: history[0], before: true };
+  }
+
+  // 計算に使う条件。useActual=true なら実績の履歴、false ならシミュレーションの条件
+  function condFor(date, useActual) {
+    if (!useActual) return { cond: settings, before: false, missing: false };
+    const a = actualCondFor(date);
+    if (!a) return { cond: { wage: 0, priceJapan: 0, priceChina: 0, priceRainbow: 0, costRainbow: 0 }, before: false, missing: true };
+    return { cond: a.cond, before: a.before, missing: false };
+  }
+
+  function setMode(m) {
+    mode = m;
+    try { localStorage.setItem(MODE_KEY, m); } catch {}
+    applyMode();
+    render();
+  }
+
+  function applyMode() {
+    document.body.classList.toggle('mode-sim', mode === 'sim');
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    document.getElementById('actualCard').style.display = mode === 'actual' ? '' : 'none';
+    document.getElementById('simCard').style.display = mode === 'sim' ? '' : 'none';
+  }
 
   function loadSettings() {
     try {
@@ -218,14 +322,154 @@
   function onSettingChange(key, value) {
     const n = parseFloat(value);
     settings[key] = isNaN(n) ? 0 : n;
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
     render();
   }
 
   function resetSettings() {
     settings = { ...DEFAULT_SETTINGS };
-    localStorage.removeItem(SETTINGS_KEY);
+    try { localStorage.removeItem(SETTINGS_KEY); } catch {}
     renderSettings();
+    render();
+  }
+
+  // シミュレーションの条件を、最新の実績の条件で置き換える
+  function copyLatestActual() {
+    if (!history.length) { alert('実績の条件がまだ記録されていません'); return; }
+    settings = condFromRow(history[history.length - 1]);
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+    renderSettings();
+    render();
+  }
+
+  // ── 実績の条件の履歴 ──
+  async function loadHistory() {
+    const { data, error } = await supabaseClient
+      .from('onion_profit_conditions')
+      .select('*')
+      .order('effective_from');
+    historyError = !!error;
+    if (error) console.error(error);
+    history = data ?? [];
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const el = document.getElementById('historyArea');
+    if (historyError) {
+      el.innerHTML = '<div class="empty">条件の履歴を読み込めませんでした（データベースの準備が済んでいない可能性があります）</div>';
+      return;
+    }
+    if (!history.length) {
+      el.innerHTML = '<div class="empty">まだ記録がありません。「＋ 条件を追加」から登録してください</div>';
+      return;
+    }
+    const today = isoDate(new Date());
+    const current = actualCondFor(today)?.row;
+    // 新しい順に表示。期間の終わりは次の条件の前日
+    const rows = history.map((h, i) => ({ h, until: history[i + 1] ? addDays(history[i + 1].effective_from, -1) : null })).reverse();
+    el.innerHTML = `<table>
+      <tr><th>期間</th>${SETTING_FIELDS.map(f => `<th>${f.label.replace(/（.*）/, '')}</th>`).join('')}<th>メモ</th><th></th></tr>
+      ${rows.map(({ h, until }) => `
+        <tr class="${current && h.id === current.id ? 'current-cond' : ''}">
+          <td>${slashDate(h.effective_from)} 〜 ${until ? slashDate(until) : ''}${current && h.id === current.id ? '<span class="cond-badge">いま</span>' : ''}</td>
+          ${SETTING_FIELDS.map(f => `<td>${Number(h[DB_COLS[f.key]]).toLocaleString('ja-JP')}</td>`).join('')}
+          <td class="memo">${esc(h.memo)}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-sm" onclick="openHistoryForm('${h.id}')">編集</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="deleteHistory('${h.id}')">削除</button>
+          </td>
+        </tr>`).join('')}
+    </table>`;
+  }
+
+  function addDays(dateStr, n) {
+    const d = new Date(`${dateStr}T00:00:00`);
+    d.setDate(d.getDate() + n);
+    return isoDate(d);
+  }
+
+  function slashDate(dateStr) {
+    const [y, m, d] = dateStr.split('-');
+    return `${y}/${Number(m)}/${Number(d)}`;
+  }
+
+  // id=null で新規（直前の条件を初期値に）、idありで編集
+  function openHistoryForm(id) {
+    const h = id ? history.find(x => x.id === id) : null;
+    const base = h ? condFromRow(h) : (history.length ? condFromRow(history[history.length - 1]) : { ...DEFAULT_SETTINGS });
+    const form = document.getElementById('historyForm');
+    form.style.display = '';
+    form.innerHTML = `
+      <div class="section-title" style="font-size:14px;">${h ? '条件を編集' : '条件を追加'}</div>
+      <div class="settings-grid">
+        <div>
+          <label for="hf_from">いつから</label>
+          <input type="date" id="hf_from" value="${h ? h.effective_from : isoDate(new Date())}">
+          <div class="settings-note">この日以降の日報に使います</div>
+        </div>
+        ${SETTING_FIELDS.map(f => `
+          <div>
+            <label for="hf_${f.key}">${f.label}</label>
+            <input type="number" id="hf_${f.key}" min="0" step="any" inputmode="decimal" value="${base[f.key]}">
+          </div>`).join('')}
+        <div style="grid-column: 1 / -1;">
+          <label for="hf_memo">メモ（任意）</label>
+          <input type="text" id="hf_memo" value="${esc(h ? h.memo : '')}" placeholder="例：レインボー仕入値改定">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="hfSave" onclick="saveHistory(${h ? `'${h.id}'` : 'null'})">保存</button>
+        <button type="button" class="btn" onclick="closeHistoryForm()">やめる</button>
+      </div>`;
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function closeHistoryForm() {
+    const form = document.getElementById('historyForm');
+    form.style.display = 'none';
+    form.innerHTML = '';
+  }
+
+  async function saveHistory(id) {
+    const from = document.getElementById('hf_from').value;
+    if (!from) { alert('「いつから」を入れてください'); return; }
+    if (history.some(h => h.effective_from === from && h.id !== id)) {
+      alert(`${slashDate(from)} からの条件はすでにあります。その行を「編集」してください`);
+      return;
+    }
+    const payload = { effective_from: from, memo: document.getElementById('hf_memo').value.trim(), updated_at: new Date().toISOString() };
+    for (const f of SETTING_FIELDS) {
+      const n = parseFloat(document.getElementById(`hf_${f.key}`).value);
+      if (isNaN(n) || n < 0) { alert(`「${f.label}」に0以上の数字を入れてください`); return; }
+      payload[DB_COLS[f.key]] = n;
+    }
+    const btn = document.getElementById('hfSave');
+    btn.disabled = true;
+    const { error } = id
+      ? await supabaseClient.from('onion_profit_conditions').update(payload).eq('id', id)
+      : await supabaseClient.from('onion_profit_conditions').insert(payload);
+    if (error) {
+      console.error(error);
+      alert('保存に失敗しました。もう一度お試しください。');
+      btn.disabled = false;
+      return;
+    }
+    closeHistoryForm();
+    await loadHistory();
+    render();
+  }
+
+  async function deleteHistory(id) {
+    const h = history.find(x => x.id === id);
+    if (!h || !confirm(`${slashDate(h.effective_from)} からの条件を削除しますか？\nこの期間の日報は、ひとつ前の条件で計算されるようになります。`)) return;
+    const { error } = await supabaseClient.from('onion_profit_conditions').delete().eq('id', id);
+    if (error) {
+      console.error(error);
+      alert('削除に失敗しました。もう一度お試しください。');
+      return;
+    }
+    await loadHistory();
     render();
   }
 
@@ -273,22 +517,25 @@
   }
 
   // 日報1日×出荷先1つ分の収支
-  function calcRow(date, bi, b) {
+  function calcRow(date, bi, b, useActual) {
     const dest = ONION_BLOCK_TEMPLATES[bi].destination;
     const isRainbow = dest === 'レインボー';
     const usedKg = usedKgOf(b);
     const producedKg = isRainbow ? producedUsualKgOf(b) : null;
     const personHours = calcOnionPersonHours(b);
+    const { cond, before, missing } = condFor(date, useActual);
 
-    const price = dest === 'ベスト日本' ? settings.priceJapan
-      : dest === 'ベスト中国' ? settings.priceChina
-      : settings.priceRainbow;
+    const price = dest === 'ベスト日本' ? cond.priceJapan
+      : dest === 'ベスト中国' ? cond.priceChina
+      : cond.priceRainbow;
     const revenue = (isRainbow ? producedKg : usedKg) * price;
-    const material = isRainbow ? usedKg * settings.costRainbow : 0;
-    const labor = personHours * settings.wage;
+    const material = isRainbow ? usedKg * cond.costRainbow : 0;
+    const labor = personHours * cond.wage;
     const profit = revenue - material - labor;
 
     const warnings = [];
+    if (missing) warnings.push('実績の条件が未登録（金額は0）');
+    if (before) warnings.push('条件の記録より前の日（一番古い条件で計算）');
     if (personHours <= 0) warnings.push('時間・人数が未入力');
     else if ((b.timeRows ?? []).some(r => r.start && r.end && !r.people)) warnings.push('人数が空の時間帯あり');
     if (usedKg <= 0) warnings.push('使ったかずが未入力');
@@ -302,25 +549,43 @@
     };
   }
 
-  function buildRows() {
+  // useActual 省略時は表示中のモードに従う
+  function buildRows(useActual = mode === 'actual') {
     const rows = [];
     reports.forEach(r => ONION_EXPORT_COLUMN_ORDER.forEach(bi => {
       const b = r.data?.blocks?.[bi];
-      if (onionBlockFilled(b)) rows.push(calcRow(r.date, bi, b));
+      if (onionBlockFilled(b)) rows.push(calcRow(r.date, bi, b, useActual));
     }));
     return rows;
   }
 
-  // 損益分岐の作業効率(kg/人時)：レインボーは1kgできるごとの粗利（売値−仕入値÷歩留まり）が必要なため、期間の実績歩留まりで計算する
-  function breakEvenEfficiency(dest, agg) {
-    if (dest === 'ベスト日本') return settings.priceJapan > 0 ? settings.wage / settings.priceJapan : null;
-    if (dest === 'ベスト中国') return settings.priceChina > 0 ? settings.wage / settings.priceChina : null;
-    if (!agg || agg.producedKg <= 0) return null;
-    const marginPerKg = settings.priceRainbow - settings.costRainbow * (agg.usedKg / agg.producedKg);
-    return marginPerKg > 0 ? settings.wage / marginPerKg : null;
+  // 損益分岐の目安に使う条件：シミュレーションはその条件、実績は期間の最終日に当てはまる条件
+  function breakEvenCond(useActual) {
+    if (!useActual) return settings;
+    const to = document.getElementById('toDate').value;
+    return actualCondFor(to)?.cond ?? null;
   }
 
-  function aggregate(rows) {
+  // 損益分岐の作業効率(kg/人時)：レインボーは1kgできるごとの粗利（売値−仕入値÷歩留まり）が必要なため、期間の実績歩留まりで計算する
+  function breakEvenEfficiency(dest, agg, c) {
+    if (!c) return null;
+    if (dest === 'ベスト日本') return c.priceJapan > 0 ? c.wage / c.priceJapan : null;
+    if (dest === 'ベスト中国') return c.priceChina > 0 ? c.wage / c.priceChina : null;
+    if (!agg || agg.producedKg <= 0) return null;
+    const marginPerKg = c.priceRainbow - c.costRainbow * (agg.usedKg / agg.producedKg);
+    return marginPerKg > 0 ? c.wage / marginPerKg : null;
+  }
+
+  // 期間内で使われる実績の条件（期間の途中で変わったか判定・Excel出力用）
+  function actualCondsInPeriod() {
+    const from = document.getElementById('fromDate').value;
+    const to = document.getElementById('toDate').value;
+    const first = actualCondFor(from)?.row;
+    return history.filter(h => (first && h.id === first.id) || (h.effective_from > from && h.effective_from <= to));
+  }
+
+  function aggregate(rows, useActual = mode === 'actual') {
+    const beCond = breakEvenCond(useActual);
     const byDest = {};
     const destOrder = ONION_EXPORT_COLUMN_ORDER.map(bi => ONION_BLOCK_TEMPLATES[bi].destination);
     destOrder.forEach(d => { byDest[d] = { dest: d, days: 0, usedKg: 0, producedKg: 0, personHours: 0, revenue: 0, material: 0, labor: 0, profit: 0 }; });
@@ -344,7 +609,7 @@
     list.forEach(a => {
       const base = a.dest === 'レインボー' ? a.producedKg : a.usedKg;
       a.efficiency = a.personHours > 0 ? base / a.personHours : null;
-      a.breakEven = breakEvenEfficiency(a.dest, a);
+      a.breakEven = breakEvenEfficiency(a.dest, a, beCond);
     });
     return { list, total };
   }
@@ -368,7 +633,19 @@
     const { list, total } = aggregate(rows);
     const rate = total.revenue > 0 ? total.profit / total.revenue * 100 : null;
 
+    // シミュレーション中は、実績の条件で計算した利益との差も出す
+    let headNote = '';
+    if (mode === 'sim' && history.length) {
+      const actualTotal = aggregate(buildRows(true), true).total;
+      const diff = total.profit - actualTotal.profit;
+      headNote = `<div class="diff-note">実績の条件での利益 ${yen(actualTotal.profit)} → この条件では <b>${diff >= 0 ? '+' : ''}${yen(diff)}</b></div>`;
+    } else if (mode === 'actual') {
+      const conds = actualCondsInPeriod();
+      if (conds.length > 1) headNote = `<div class="diff-note" style="color:#2e5c28;">この期間の途中で条件が変わっています（${conds.map(h => slashDate(h.effective_from) + '〜').join('、')}）。日ごとに当てはまる条件で計算し、損益分岐は期間の最終日の条件で出しています。</div>`;
+    }
+
     summaryEl.innerHTML = `
+      ${headNote}
       <div class="summary-tiles">
         <div class="tile"><div class="tile-label">売上</div><div class="tile-value">${yen(total.revenue)}</div></div>
         <div class="tile"><div class="tile-label">人件費</div><div class="tile-value">${yen(total.labor)}</div></div>
@@ -458,12 +735,19 @@
     const r1 = n => Math.round(n * 10) / 10;
     const r0 = n => Math.round(n);
 
+    const condRows = mode === 'sim'
+      ? [['計算の条件（シミュレーション）'], ...SETTING_FIELDS.map(f => [f.label, settings[f.key]])]
+      : [
+          ['計算の条件（実績）'],
+          ['いつから', ...SETTING_FIELDS.map(f => f.label), 'メモ'],
+          ...actualCondsInPeriod().map(h => [h.effective_from, ...SETTING_FIELDS.map(f => Number(h[DB_COLS[f.key]])), h.memo]),
+        ];
+
     const summary = [
-      ['玉ねぎ収支レポート'],
+      [mode === 'sim' ? '玉ねぎ収支レポート（シミュレーション）' : '玉ねぎ収支レポート（実績）'],
       ['期間', `${from} 〜 ${to}`],
       [],
-      ['計算の条件'],
-      ...SETTING_FIELDS.map(f => [f.label, settings[f.key]]),
+      ...condRows,
       [],
       ['出荷先', '日数', '使ったかず(kg)', 'できたもの(kg)', '延べ人時', '作業効率(kg/人時)', '損益分岐(kg/人時)', '売上(円)', '仕入(円)', '人件費(円)', '利益(円)'],
       ...list.map(a => [
@@ -492,7 +776,7 @@
     const wsDaily = XLSX.utils.aoa_to_sheet(daily);
     wsDaily['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 30 }];
     XLSX.utils.book_append_sheet(wb, wsDaily, '日別明細');
-    XLSX.writeFile(wb, `玉ねぎ収支レポート_${from}_${to}.xlsx`);
+    XLSX.writeFile(wb, `玉ねぎ収支レポート${mode === 'sim' ? '_シミュレーション' : ''}_${from}_${to}.xlsx`);
   }
 
   (async () => {
@@ -500,6 +784,8 @@
     if (!profile) return;
 
     renderSettings();
+    applyMode();
+    await loadHistory();
 
     // 初期表示は最新の日報がある月
     const { data: latest } = await supabaseClient

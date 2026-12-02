@@ -1301,7 +1301,6 @@
   <span class="column-toggle-label">表示する商品：</span>
   <button type="button" class="col-toggle-btn" data-col="melon"  onclick="toggleColumnVisibility('melon')">🍈 メロン</button>
   <button type="button" class="col-toggle-btn" data-col="suika"  onclick="toggleColumnVisibility('suika')">🍉 スイカ</button>
-  <button type="button" class="col-toggle-btn" data-col="onion"  onclick="toggleColumnVisibility('onion')">🧅 玉ねぎ</button>
   <button type="button" class="col-toggle-btn" data-col="veggie" onclick="toggleColumnVisibility('veggie')">🥬 野菜</button>
 </div>
 
@@ -1987,9 +1986,12 @@
 
   function applyColumnVisibility() {
     const table = document.getElementById('entryTable');
-    ['melon', 'suika', 'onion', 'veggie'].forEach(key => {
+    ['melon', 'suika', 'veggie'].forEach(key => {
       table.classList.toggle(`hide-${key}`, hiddenColumns.has(key));
     });
+    // 玉ねぎは野菜の中の商品として登録するようになったため、従来の「玉ねぎ(kg)」列は出さない
+    // （過去に入力した玉ねぎ(kg)も行の合計・売上Excelには含まれる）
+    table.classList.add('hide-onion');
     document.querySelectorAll('.col-toggle-btn').forEach(btn => {
       btn.classList.toggle('active', !hiddenColumns.has(btn.dataset.col));
     });
@@ -2361,7 +2363,8 @@
     // 日付未設定（''）は一番下
     const sortedDates = [...dates].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 
-    const columns = salesItemTotals(entries.filter(e => e.paid));
+    // 従来の「玉ねぎ(kg)」は列に出さない（玉ねぎは野菜の商品として出る）。売上合計には含まれる
+    const columns = salesItemTotals(entries.filter(e => e.paid)).filter(c => c.category !== 'onion');
     const dayLabel = d => {
       if (!d) return '日付未設定';
       const tag = d === todayStr ? '当日 ' : d === yesterdayStr ? '前日 ' : '';
