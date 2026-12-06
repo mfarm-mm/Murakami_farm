@@ -72,9 +72,24 @@
 
     .url { word-break: break-all; font-family: monospace; font-size: 12px; color: #888; }
 
+    .qr-types { max-width: 640px; margin: 0 auto 14px; display: flex; gap: 8px; }
+    .qr-types button {
+      flex: 1;
+      background: #fff;
+      border: 2px solid #c8dcc6;
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #2e5c28;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .qr-types button.active { background: #2e5c28; border-color: #2e5c28; color: #fff; }
+
     @media print {
       body { background: #fff; padding: 0; }
-      .toolbar, .note { display: none; }
+      .toolbar, .note, .qr-types { display: none; }
       .sheet { box-shadow: none; max-width: none; }
       #qr img, #qr canvas { width: 420px; height: 420px; }
     }
@@ -90,11 +105,16 @@
   <button type="button" class="btn-reset" onclick="resetKey()">QRコードを作り直す</button>
 </div>
 
+<div class="qr-types">
+  <button type="button" data-type="menu" onclick="setQrType('menu')">📱 スタッフメニュー用</button>
+  <button type="button" data-type="souko" onclick="setQrType('souko')">📦 在庫倉庫の入口用</button>
+</div>
+
 <div class="sheet">
-  <h1>🌿 村上農園</h1>
-  <div class="lead">スマホのカメラで読み取ってください<br>作業の画面が開きます</div>
+  <h1 id="sheetTitle">🌿 村上農園</h1>
+  <div class="lead" id="sheetLead">スマホのカメラで読み取ってください<br>作業の画面が開きます</div>
   <div id="qr"></div>
-  <div class="langs">
+  <div class="langs" id="sheetLangs">
     Scan dengan kamera HP Anda<br>
     ស្កេនដោយកាមេរ៉ាទូរស័ព្ទរបស់អ្នក
   </div>
@@ -104,7 +124,8 @@
   <div>QRコードの中身（URL）：<span class="url" id="qrUrl"></span></div>
   <div style="margin-top:8px">
     ・このQRコード（またはURL）を開くと、だれでもスタッフ画面に入れます（管理者のアカウントにはログインできません）。メール等で送るときは「QR画像を保存」「URLをコピー」を使ってください。<br>
-    ・QRコードの写真が外部に出てしまった場合は「QRコードを作り直す」を押して、新しいQRコードを貼り直してください。古いQRコードは使えなくなります（すでにログイン済みのスマホはそのまま使えます）。
+    ・「在庫倉庫の入口用」は、在庫の入出庫（バーコード読み取り → 入庫／出庫）だけの画面が開きます。品目の登録・修正・棚卸は管理画面の「在庫管理」で行います。<br>
+    ・QRコードの写真が外部に出てしまった場合は「QRコードを作り直す」を押して、新しいQRコードを貼り直してください（2種類とも新しくなります）。古いQRコードは使えなくなります（すでにログイン済みのスマホはそのまま使えます）。
   </div>
 </div>
 
@@ -112,13 +133,43 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="js/supabase.js"></script>
 <script>
+  // QRコードは2種類（合言葉は共通）：スタッフメニュー（start.html）／在庫倉庫の入口（zaiko_souko.html：入出庫だけの画面）
+  const QR_TYPES = {
+    menu: {
+      page: 'start.html', file: '村上農園_スタッフ用QRコード.png',
+      title: '🌿 村上農園',
+      lead: 'スマホのカメラで読み取ってください<br>作業の画面が開きます',
+      langs: 'Scan dengan kamera HP Anda<br>ស្កេនដោយកាមេរ៉ាទូរស័ព្ទរបស់អ្នក',
+    },
+    souko: {
+      page: 'zaiko_souko.html', file: '村上農園_在庫倉庫用QRコード.png',
+      title: '📦 在庫の入出庫',
+      lead: '農薬などを入れる・持ち出すときは<br>スマホのカメラで読み取ってください',
+      langs: 'Saat memasukkan / mengambil barang, scan dengan kamera HP<br>ពេលដាក់ចូល / យកចេញ សូមស្កេនដោយកាមេរ៉ាទូរស័ព្ទ',
+    },
+  };
+  let qrType = new URLSearchParams(window.location.search).get('type') === 'souko' ? 'souko' : 'menu';
+  let currentKey = null;
+
+  function setQrType(type) {
+    qrType = type;
+    const c = QR_TYPES[type];
+    document.querySelectorAll('.qr-types button').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+    document.getElementById('sheetTitle').textContent = c.title;
+    document.getElementById('sheetLead').innerHTML = c.lead;
+    document.getElementById('sheetLangs').innerHTML = c.langs;
+    document.title = '村上農園 - ' + (type === 'souko' ? '在庫倉庫用QRコード' : 'スタッフ用QRコード');
+    if (currentKey) renderQr(currentKey);
+  }
+
   function startUrl(key) {
-    const url = new URL('start.html', window.location.href);
+    const url = new URL(QR_TYPES[qrType].page, window.location.href);
     url.searchParams.set('k', key);
     return url.toString();
   }
 
   function renderQr(key) {
+    currentKey = key;
     const url = startUrl(key);
     document.getElementById('qrUrl').textContent = url;
     const el = document.getElementById('qr');
@@ -132,7 +183,7 @@
     if (!canvas) return;
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
-    a.download = '村上農園_スタッフ用QRコード.png';
+    a.download = QR_TYPES[qrType].file;
     a.click();
   }
 
@@ -159,7 +210,7 @@
   }
 
   async function resetKey() {
-    if (!confirm('QRコードを作り直しますか？\n今貼ってあるQRコードは使えなくなります（ログイン済みのスマホはそのまま使えます）。')) return;
+    if (!confirm('QRコードを作り直しますか？\nスタッフメニュー用・在庫倉庫用の両方が新しくなり、今貼ってあるQRコードは使えなくなります（ログイン済みのスマホはそのまま使えます）。')) return;
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const key = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
     const { error } = await supabaseClient
@@ -172,12 +223,13 @@
       return;
     }
     renderQr(key);
-    alert('新しいQRコードを作りました。印刷して貼り直してください。');
+    alert('新しいQRコードを作りました。スタッフメニュー用・在庫倉庫用の両方を印刷して貼り直してください。');
   }
 
   (async () => {
     const profile = await requireAuth('admin');
     if (!profile) return;
+    setQrType(qrType);
     await loadKey();
   })();
 </script>

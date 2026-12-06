@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - 倉庫の入出庫</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f7f0;
+      min-height: 100vh;
+      padding-bottom: 40px;
+      color: #222;
+    }
+
+    header {
+      background: #2e5c28;
+      color: #fff;
+      padding: 10px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+    }
+    .head-row { display: flex; align-items: center; gap: 8px; }
+    .header-title { font-size: 17px; font-weight: 800; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .langs { display: flex; gap: 4px; flex-shrink: 0; }
+    .lang-btn {
+      border: 1px solid rgba(255,255,255,0.4);
+      background: transparent;
+      color: #fff;
+      border-radius: 7px;
+      padding: 4px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .lang-btn.active { background: #fff; color: #2e5c28; }
+
+    .name-bar {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .name-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name-change {
+      border: 1px solid rgba(255,255,255,0.5);
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+
+    main { max-width: 560px; margin: 0 auto; padding: 14px 12px; }
+
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+    .card-title { font-size: 16px; font-weight: 800; color: #1a3d17; margin-bottom: 12px; }
+    .note { font-size: 14px; color: #555; line-height: 1.7; }
+    .muted { color: #888; font-size: 12px; }
+    .hidden { display: none !important; }
+
+    .btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1.5px solid #c8e0c4;
+      background: #fff;
+      color: #2e5c28;
+    }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+    .btn-primary { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .btn-big { width: 100%; padding: 16px; font-size: 18px; border-radius: 14px; }
+
+    .scan-big {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      background: #2e5c28;
+      color: #fff;
+      font-family: inherit;
+      font-size: 22px;
+      font-weight: 800;
+      padding: 28px 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(46,92,40,0.35);
+      line-height: 1.4;
+    }
+    .scan-big .ic { display: block; font-size: 48px; }
+    .scan-big:active { transform: scale(0.98); }
+    .sub-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+
+    input[type=text], input[type=number], input[type=search] {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid #c8e0c4;
+      border-radius: 10px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #fff;
+    }
+    input:focus { outline: none; border-color: #66bb6a; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > input { flex: 1; min-width: 0; }
+
+    .thumb {
+      width: 60px;
+      height: 60px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #f1f5f0;
+      border: 1px solid #e2ece0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+    }
+    .thumb.sm { width: 42px; height: 42px; font-size: 19px; }
+
+    .item-card {
+      background: #fff;
+      border: 1.5px solid #e2ece0;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .item-card.low { background: #fff5f4; border-color: #f5c2bd; }
+    .item-main { flex: 1; min-width: 0; }
+    .item-name { font-size: 16px; font-weight: 800; word-break: break-all; }
+    .item-sub { font-size: 12px; color: #888; margin-top: 2px; word-break: break-all; }
+    .item-qty { text-align: right; flex-shrink: 0; }
+    .item-qty b { font-size: 22px; color: #2e5c28; }
+    .item-card.low .item-qty b { color: #c62828; }
+    .item-qty small { font-size: 12px; color: #666; margin-left: 2px; }
+
+    .selected {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f4f8f3;
+      border: 2px solid #a5d6a7;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .selected .item-name { font-size: 18px; }
+    .stock-now { text-align: right; flex-shrink: 0; }
+    .stock-now small { display: block; font-size: 11px; color: #777; font-weight: 700; }
+    .stock-now b { font-size: 26px; color: #2e5c28; }
+
+    .op-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .op-type {
+      border: 2.5px solid #dce9dc;
+      background: #fff;
+      border-radius: 14px;
+      padding: 12px 4px;
+      font-family: inherit;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 800;
+      color: #444;
+      line-height: 1.35;
+    }
+    .op-type .ic { display: block; font-size: 28px; }
+    .op-type.active.in  { background: #e3f2fd; border-color: #1e88e5; color: #0d47a1; }
+    .op-type.active.out { background: #fff3e0; border-color: #fb8c00; color: #8a4b00; }
+
+    .qty-label { font-size: 14px; font-weight: 800; color: #1a3d17; margin-bottom: 6px; }
+    .qty-row { display: flex; align-items: center; gap: 10px; }
+    .qty-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      border: 1.5px solid #c8e0c4;
+      background: #f4f8f3;
+      font-size: 30px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #2e5c28;
+      flex-shrink: 0;
+    }
+    .qty-row input { text-align: center; font-size: 30px; font-weight: 800; padding: 8px; }
+    .qty-unit { font-size: 16px; font-weight: 800; color: #555; flex-shrink: 0; min-width: 1.6em; }
+    .after-preview { margin: 10px 0 14px; font-size: 15px; font-weight: 700; color: #444; text-align: center; }
+    .after-preview.ng { color: #c62828; }
+
+    .done-box { text-align: center; padding: 8px 0 4px; }
+    .done-box .big { font-size: 52px; }
+    .done-box .msg { font-size: 18px; font-weight: 800; color: #1a3d17; margin: 6px 0 4px; word-break: break-all; }
+
+    .log-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eef3ed; font-size: 14px; }
+    .log-row:last-child { border-bottom: none; }
+    .log-type { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; margin-right: 4px; }
+    .t-入庫 { background: #e3f2fd; color: #0d47a1; }
+    .t-出庫 { background: #fff3e0; color: #8a4b00; }
+    .log-qty { font-weight: 800; flex-shrink: 0; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px 16px;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; color: #1a3d17; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-close { border: none; background: #f0f0f0; border-radius: 50%; width: 36px; height: 36px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    .file-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 14px;
+      border: 2px dashed #a5d6a7;
+      border-radius: 10px;
+      background: #f4f8f3;
+      color: #2e5c28;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .sign-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .sign-tab { padding: 6px 12px; border-radius: 16px; border: 1.5px solid #dce9dc; background: #fff; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
+    .sign-tab.active { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .sign-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+    .sign-name-btn { padding: 13px 6px; border-radius: 10px; border: 1.5px solid #dce9dc; background: #f7faf6; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; word-break: break-all; }
+    .sign-name-btn.selected { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+
+    .chip-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; }
+    .chip { padding: 5px 11px; border-radius: 16px; border: 1.5px solid #dce9dc; background: #f4f8f3; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .chip.active { background: #2e5c28; border-color: #2e5c28; color: #fff; }
+
+    #reader { width: 100%; min-height: 240px; background: #111; border-radius: 12px; overflow: hidden; }
+    #reader video { width: 100% !important; border-radius: 12px; }
+
+    .message-card { text-align: center; font-size: 16px; line-height: 1.8; color: #c0392b; padding: 26px 16px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 30px;
+      transform: translateX(-50%);
+      background: #1a3d17;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 24px;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 300;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      max-width: 90vw;
+      text-align: center;
+    }
+    .loading-mask { position: fixed; inset: 0; background: rgba(255,255,255,0.6); z-index: 250; display: none; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; color: #2e5c28; }
+    .loading-mask.open { display: flex; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div class="header-title" id="pageTitle">📦 倉庫の入出庫</div>
+    <div class="langs">
+      <button type="button" class="lang-btn" data-lang="ja" onclick="setLang('ja')">日本語</button>
+      <button type="button" class="lang-btn" data-lang="id" onclick="setLang('id')">ID</button>
+      <button type="button" class="lang-btn" data-lang="km" onclick="setLang('km')">ខ្មែរ</button>
+    </div>
+  </div>
+  <div class="name-bar hidden" id="nameBar">
+    <span id="nameText"></span>
+    <button type="button" class="name-change" onclick="openNameModal()" data-t="nameChange"></button>
+  </div>
+</header>
+
+<main>
+  <!-- ログインできないとき -->
+  <div class="card message-card hidden" id="messageCard"></div>
+
+  <!-- ① 品目を選ぶ -->
+  <section id="stepScan" class="hidden">
+    <div class="card">
+      <button type="button" class="scan-big" onclick="openScanner()"><span class="ic">📷</span><span data-t="scanBig"></span></button>
+      <div class="sub-actions">
+        <button type="button" class="btn" onclick="openPickModal()" data-t="pickBtn"></button>
+      </div>
+    </div>
+    <div class="card hidden" id="myLogCard">
+      <div class="card-title" data-t="myToday"></div>
+      <div id="myLog"></div>
+    </div>
+  </section>
+
+  <!-- ② 入庫・出庫 -->
+  <section id="stepOp" class="hidden">
+    <div class="card">
+      <div id="selectedItem"></div>
+      <div class="op-types">
+        <button type="button" class="op-type in" data-type="入庫" onclick="setOpType('入庫')"><span class="ic">➕</span><span data-t="opIn"></span></button>
+        <button type="button" class="op-type out" data-type="出庫" onclick="setOpType('出庫')"><span class="ic">➖</span><span data-t="opOut"></span></button>
+      </div>
+      <div class="qty-label" data-t="qtyLabel"></div>
+      <div class="qty-row">
+        <button type="button" class="qty-btn" onclick="stepQty(-1)">−</button>
+        <input type="number" id="opQty" value="1" min="0" step="any" inputmode="decimal" oninput="renderAfter()">
+        <span class="qty-unit" id="opUnit"></span>
+        <button type="button" class="qty-btn" onclick="stepQty(1)">＋</button>
+      </div>
+      <div class="after-preview" id="afterPreview"></div>
+      <button type="button" class="btn btn-primary btn-big" id="opSubmit" onclick="submitOperation()"></button>
+      <button type="button" class="btn btn-big" style="margin-top:10px" onclick="backToScan()" data-t="cancel"></button>
+    </div>
+  </section>
+
+  <!-- ③ 完了 -->
+  <section id="stepDone" class="hidden">
+    <div class="card">
+      <div class="done-box">
+        <div class="big">✅</div>
+        <div class="msg" id="doneMsg"></div>
+        <div class="note" id="doneSub"></div>
+      </div>
+      <button type="button" class="scan-big" style="margin-top:16px" onclick="backToScan(); openScanner()"><span class="ic">📷</span><span data-t="scanNext"></span></button>
+      <button type="button" class="btn btn-big" style="margin-top:10px" onclick="backToScan()" data-t="finish"></button>
+    </div>
+  </section>
+</main>
+
+<!-- 名前を選ぶ -->
+<div class="overlay" id="nameModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="nameTitle"></span><button type="button" class="modal-close hidden" id="nameModalClose" onclick="closeModal('nameModal')">✕</button></div>
+    <div id="namePicker"></div>
+  </div>
+</div>
+
+<!-- 一覧から選ぶ -->
+<div class="overlay" id="pickModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="pickBtn"></span><button type="button" class="modal-close" onclick="closeModal('pickModal')">✕</button></div>
+    <input type="search" id="pickSearch" oninput="renderPickList()" style="margin-bottom:8px">
+    <div class="chip-scroll" id="pickChips"></div>
+    <div id="pickList"></div>
+  </div>
+</div>
+
+<!-- バーコードを読む -->
+<div class="overlay" id="scanModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="scanTitle"></span><button type="button" class="modal-close" onclick="closeScanner()">✕</button></div>
+    <div id="reader"></div>
+    <p class="note" style="margin:10px 0" id="scanStatus"></p>
+    <label class="file-label">🖼️ <span data-t="scanFromPhoto"></span>
+      <input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanFromFile(event)">
+    </label>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="manualBarcode" inputmode="numeric" autocomplete="off">
+      <button type="button" class="btn btn-primary" onclick="useManualBarcode()">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-mask" id="loadingMask"><span id="loadingText">…</span></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // ============================================================
+  // 倉庫の入出庫（スタッフ用・機能を限定したページ）
+  //  倉庫の入口に貼るQRコード（zaiko_souko.html?k=合言葉）から開く。
+  //  合言葉はスタッフ用QR（start.html）と共通。ログインしていなければ、
+  //  staff.html と同じ方法（Edge Function staff-qr-login）で自動ログインする。
+  //  できること：バーコード（または一覧）で品目を選ぶ → 入庫／出庫。
+  //  品目の登録・修正・棚卸・分析は管理者の在庫管理（zaiko.html）で行う。データは共通。
+  // ============================================================
+
+  const I18N = {
+    ja: {
+      title: '📦 倉庫の入出庫', nameChange: '変更', nameTitle: '👤 あなたの名前を選んでください', nameLabel: '担当',
+      scanBig: 'バーコードを読む', pickBtn: '📋 一覧から選ぶ', search: '🔍 名前でさがす', all: 'すべて', uncategorized: '未分類',
+      myToday: '今日のあなたの記録', opIn: '入れる（入庫）', opOut: '使う（出庫）', qtyLabel: '数',
+      stockNow: '今の在庫', afterQty: '{a} → {b}', notEnough: '在庫が足りません（今 {n}）',
+      submitIn: '入庫する（＋）', submitOut: '出庫する（−）', cancel: 'やめる',
+      needQty: '数を正しく入れてください', saving: '保存中…', loading: '読み込み中…',
+      doneMsg: '{name}', doneSub: '{type} {q}　→　在庫 {n}', scanNext: '続けて次を読む', finish: 'おわる',
+      scanTitle: '📷 バーコードを読む', scanStarting: 'カメラを起動しています…', scanReady: '枠の中にバーコードを合わせてください',
+      scanCamError: 'カメラを使えません。下の「写真から読む」か、番号を手で入れてください。',
+      scanFromPhoto: '写真から読む', scanFail: 'バーコードを読み取れませんでした。もう一度撮ってください。', manual: '番号を手で入れる',
+      notRegistered: 'このバーコード（{code}）は登録されていません。\n管理者に伝えてください。',
+      noItems: '品目がありません', noMatch: '見つかりません',
+      typeIn: '入庫', typeOut: '出庫',
+      errInvalidKey: 'このQRコードは使えません。<br>管理者に聞いてください。', errNoKey: '倉庫の入口のQRコードから開いてください。',
+      errGeneral: 'エラーが発生しました。もう一度お試しください。', errNotEnough: '在庫が足りません。もう一度確認してください。',
+      errRole: 'このアカウントでは使えません。',
+    },
+    id: {
+      title: '📦 Masuk/Keluar Gudang', nameChange: 'Ganti', nameTitle: '👤 Pilih nama Anda', nameLabel: 'Oleh',
+      scanBig: 'Baca barcode', pickBtn: '📋 Pilih dari daftar', search: '🔍 Cari nama', all: 'Semua', uncategorized: 'Tanpa grup',
+      myToday: 'Catatan Anda hari ini', opIn: 'Masuk', opOut: 'Pakai (keluar)', qtyLabel: 'Jumlah',
+      stockNow: 'Stok sekarang', afterQty: '{a} → {b}', notEnough: 'Stok tidak cukup (sekarang {n})',
+      submitIn: 'Masukkan (+)', submitOut: 'Keluarkan (−)', cancel: 'Batal',
+      needQty: 'Masukkan jumlah dengan benar', saving: 'Menyimpan…', loading: 'Memuat…',
+      doneMsg: '{name}', doneSub: '{type} {q}　→　stok {n}', scanNext: 'Baca barang berikutnya', finish: 'Selesai',
+      scanTitle: '📷 Baca barcode', scanStarting: 'Menyalakan kamera…', scanReady: 'Arahkan barcode ke dalam bingkai',
+      scanCamError: 'Kamera tidak bisa dipakai. Gunakan "Baca dari foto" atau ketik nomornya.',
+      scanFromPhoto: 'Baca dari foto', scanFail: 'Barcode tidak terbaca. Coba foto lagi.', manual: 'Ketik nomor',
+      notRegistered: 'Barcode ini ({code}) belum terdaftar.\nBeri tahu admin.',
+      noItems: 'Tidak ada barang', noMatch: 'Tidak ditemukan',
+      typeIn: 'Masuk', typeOut: 'Keluar',
+      errInvalidKey: 'Kode QR ini tidak dapat digunakan.<br>Silakan tanya admin.', errNoKey: 'Buka dari kode QR di pintu gudang.',
+      errGeneral: 'Terjadi kesalahan. Coba lagi.', errNotEnough: 'Stok tidak cukup. Periksa lagi.',
+      errRole: 'Akun ini tidak dapat digunakan.',
+    },
+    km: {
+      title: '📦 ចូល/ចេញ ឃ្លាំង', nameChange: 'ផ្លាស់ប្ដូរ', nameTitle: '👤 សូមជ្រើសរើសឈ្មោះរបស់អ្នក', nameLabel: 'ដោយ',
+      scanBig: 'អានបាកូដ', pickBtn: '📋 ជ្រើសពីបញ្ជី', search: '🔍 ស្វែងរកឈ្មោះ', all: 'ទាំងអស់', uncategorized: 'គ្មានក្រុម',
+      myToday: 'កំណត់ត្រារបស់អ្នកថ្ងៃនេះ', opIn: 'ដាក់ចូល', opOut: 'ប្រើ (ចេញ)', qtyLabel: 'ចំនួន',
+      stockNow: 'ស្តុកឥឡូវ', afterQty: '{a} → {b}', notEnough: 'ស្តុកមិនគ្រប់ (ឥឡូវ {n})',
+      submitIn: 'ដាក់ចូល (+)', submitOut: 'ដកចេញ (−)', cancel: 'បោះបង់',
+      needQty: 'សូមបញ្ចូលចំនួនឱ្យត្រឹមត្រូវ', saving: 'កំពុងរក្សាទុក…', loading: 'កំពុងផ្ទុក…',
+      doneMsg: '{name}', doneSub: '{type} {q}　→　ស្តុក {n}', scanNext: 'អានបន្ទាប់', finish: 'បញ្ចប់',
+      scanTitle: '📷 អានបាកូដ', scanStarting: 'កំពុងបើកកាមេរ៉ា…', scanReady: 'ដាក់បាកូដក្នុងស៊ុម',
+      scanCamError: 'មិនអាចប្រើកាមេរ៉ាបាន។ ប្រើ "អានពីរូបថត" ឬវាយលេខ។',
+      scanFromPhoto: 'អានពីរូបថត', scanFail: 'អានបាកូដមិនបាន។ សូមថតម្តងទៀត។', manual: 'វាយលេខ',
+      notRegistered: 'បាកូដនេះ ({code}) មិនទាន់ចុះឈ្មោះ។\nសូមប្រាប់អ្នកគ្រប់គ្រង។',
+      noItems: 'គ្មានទំនិញ', noMatch: 'រកមិនឃើញ',
+      typeIn: 'ចូល', typeOut: 'ចេញ',
+      errInvalidKey: 'កូដ QR នេះមិនអាចប្រើបានទេ។<br>សូមសួរអ្នកគ្រប់គ្រង។', errNoKey: 'សូមបើកពីកូដ QR នៅមាត់ទ្វារឃ្លាំង។',
+      errGeneral: 'មានបញ្ហា។ សូមព្យាយាមម្តងទៀត។', errNotEnough: 'ស្តុកមិនគ្រប់។ សូមពិនិត្យម្តងទៀត។',
+      errRole: 'គណនីនេះមិនអាចប្រើបានទេ។',
+    },
+  };
+
+  let uiLang = I18N[localStorage.getItem('staffLang')] ? localStorage.getItem('staffLang') : 'ja';
+  function t(key, vars) {
+    let s = I18N[uiLang][key] ?? I18N.ja[key] ?? key;
+    if (vars) Object.keys(vars).forEach(k => { s = s.replaceAll(`{${k}}`, vars[k]); });
+    return s;
+  }
+  function typeLabel(type) { return type === '入庫' ? t('typeIn') : type === '出庫' ? t('typeOut') : type; }
+
+  const SIGN_LANG_CATEGORY = { ja: '日本人', id: 'インドネシア', km: 'カンボジア' };
+  const SIGN_CATEGORY_FLAGS = { '日本人': '🇯🇵', 'インドネシア': '🇮🇩', 'カンボジア': '🇰🇭', 'ベトナム': '🇻🇳' };
+
+  let items = [];
+  let signStaff = null;
+  let nameTab = '';
+  let staffName = localStorage.getItem('nippoStaffName') || ''; // 作業日報・在庫管理と共通
+  let opItem = null;
+  let opType = '出庫';
+  let pickCategory = 'ALL';
+  let ready = false;
+  let scanner = null;
+
+  // ── 起動：合言葉の保存 → 自動ログイン ─────────────
+  const urlKey = new URLSearchParams(window.location.search).get('k');
+  if (urlKey) {
+    localStorage.setItem('staffQrKey', urlKey);
+    // 合言葉をアドレスバーに残さない（ホーム画面に追加しても localStorage の合言葉で動く）
+    history.replaceState(null, '', window.location.pathname);
+  }
+
+  (async function init() {
+    applyI18n();
+    try {
+      let { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) {
+        if (!localStorage.getItem('staffQrKey')) { showMessage(t('errNoKey')); return; }
+        showLoading(t('loading'));
+        const { staff } = await callQrLogin({ action: 'list' });
+        if (!staff?.length) throw new Error('general');
+        const { token_hash } = await callQrLogin({ action: 'login', staff_id: staff[0].id });
+        const { error } = await supabaseClient.auth.verifyOtp({ token_hash, type: 'email' });
+        if (error) throw error;
+        hideLoading();
+      }
+      const profile = await getMyProfile();
+      if (!profile) throw new Error('general');
+      if (profile.role !== 'staff' && profile.role !== 'admin') { showMessage(t('errRole')); return; }
+    } catch (err) {
+      hideLoading();
+      console.error(err);
+      showMessage(err.message === 'invalid_key' ? t('errInvalidKey') : t('errGeneral'));
+      return;
+    }
+
+    ready = true;
+    document.getElementById('nameBar').classList.remove('hidden');
+    renderName();
+    showStep('scan');
+    loadItems();
+    await loadSignStaff();
+    if (!staffName) openNameModal();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) { loadItems(); loadMyLog(); } });
+  })();
+
+  async function callQrLogin(body) {
+    const { data, error } = await supabaseClient.functions.invoke('staff-qr-login', {
+      body: { key: localStorage.getItem('staffQrKey'), ...body },
+    });
+    if (error) {
+      let code = null;
+      try { code = (await error.context.json()).error; } catch (_) {}
+      throw new Error(code || 'general');
+    }
+    return data;
+  }
+
+  function showMessage(html) {
+    const el = document.getElementById('messageCard');
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+  }
+
+  // ── 言語 ───────────────────────────────────────────
+  function setLang(lang) {
+    uiLang = lang;
+    localStorage.setItem('staffLang', lang);
+    applyI18n();
+    if (ready) {
+      renderName();
+      renderNamePicker();
+      renderSelected();
+      loadMyLog();
+    }
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = uiLang;
+    document.getElementById('pageTitle').textContent = t('title');
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === uiLang));
+    document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+    document.getElementById('pickSearch').placeholder = t('search');
+    document.getElementById('manualBarcode').placeholder = t('manual');
+    setOpType(opType);
+  }
+
+  // ── 共通 ───────────────────────────────────────────
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtQty(n) { const v = Number(n); return isFinite(v) ? String(Math.round(v * 100) / 100) : '0'; }
+  function isLow(it) { return Number(it.quantity) <= Number(it.min_qty); }
+  function catOf(it) { return (it.category || '').trim() || t('uncategorized'); }
+  function thumbHtml(url, cls = '') {
+    return url
+      ? `<img class="thumb ${cls}" src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;thumb ${cls}&quot;>🧴</div>'">`
+      : `<div class="thumb ${cls}">🧴</div>`;
+  }
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+  function showLoading(msg) {
+    document.getElementById('loadingText').textContent = msg || t('loading');
+    document.getElementById('loadingMask').classList.add('open');
+  }
+  function hideLoading() { document.getElementById('loadingMask').classList.remove('open'); }
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function showStep(step) {
+    ['scan', 'op', 'done'].forEach(s => document.getElementById('step' + s[0].toUpperCase() + s.slice(1)).classList.toggle('hidden', s !== step));
+    window.scrollTo(0, 0);
+  }
+
+  // ── 名前 ───────────────────────────────────────────
+  async function loadSignStaff() {
+    const { data, error } = await supabaseClient.rpc('staff_sign_names');
+    signStaff = error ? [] : (data ?? []);
+    if (error) console.error(error);
+    renderNamePicker();
+  }
+
+  function renderName() {
+    document.getElementById('nameText').textContent = `👤 ${t('nameLabel')}：${staffName || '—'}`;
+  }
+
+  function openNameModal() {
+    document.getElementById('nameModalClose').classList.toggle('hidden', !staffName);
+    renderNamePicker();
+    openModal('nameModal');
+  }
+
+  function renderNamePicker() {
+    const el = document.getElementById('namePicker');
+    if (!signStaff) { el.innerHTML = `<p class="note">${t('loading')}</p>`; return; }
+    const preferred = SIGN_LANG_CATEGORY[uiLang];
+    const cats = [...new Set(signStaff.map(s => s.category || 'その他'))].sort((a, b) => (b === preferred) - (a === preferred));
+    if (!cats.includes(nameTab)) {
+      const sel = signStaff.find(s => s.name === staffName);
+      nameTab = sel ? (sel.category || 'その他') : cats[0];
+    }
+    const tabs = cats.length > 1
+      ? `<div class="sign-tabs">${cats.map(c => `<button type="button" class="sign-tab ${c === nameTab ? 'active' : ''}" data-cat="${escapeHtml(c)}">${SIGN_CATEGORY_FLAGS[c] ?? '🌏'} ${escapeHtml(c)}</button>`).join('')}</div>`
+      : '';
+    const names = signStaff.filter(s => (s.category || 'その他') === nameTab);
+    el.innerHTML = tabs + `<div class="sign-names">${names.map(s =>
+      `<button type="button" class="sign-name-btn ${s.name === staffName ? 'selected' : ''}" data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}">${escapeHtml(s.name)}</button>`).join('')}</div>`;
+    el.querySelectorAll('.sign-tab').forEach(b => b.onclick = () => { nameTab = b.dataset.cat; renderNamePicker(); });
+    el.querySelectorAll('.sign-name-btn').forEach(b => b.onclick = () => {
+      staffName = b.dataset.name;
+      localStorage.setItem('nippoStaffName', staffName);
+      localStorage.setItem('nippoStaffId', b.dataset.id);
+      renderName();
+      closeModal('nameModal');
+      loadMyLog();
+    });
+  }
+
+  // ── 品目 ───────────────────────────────────────────
+  async function loadItems() {
+    const { data, error } = await supabaseClient.from('zaiko_items').select('*').order('category').order('name');
+    if (error) { console.error(error); return; }
+    items = data ?? [];
+    if (opItem) {
+      const fresh = items.find(i => i.id === opItem.id);
+      if (fresh) { opItem = fresh; renderSelected(); }
+    }
+    loadMyLog();
+  }
+
+  function selectItem(it) {
+    opItem = it;
+    document.getElementById('opQty').value = 1;
+    closeModal('pickModal');
+    renderSelected();
+    showStep('op');
+  }
+
+  function renderSelected() {
+    if (!opItem) return;
+    const it = opItem;
+    document.getElementById('selectedItem').innerHTML = `
+      <div class="selected">
+        ${thumbHtml(it.image_url)}
+        <div class="item-main">
+          <div class="item-sub">${escapeHtml(catOf(it))}</div>
+          <div class="item-name">${escapeHtml(it.name)}</div>
+        </div>
+        <div class="stock-now"><small>${t('stockNow')}</small><b>${fmtQty(it.quantity)}</b> ${escapeHtml(it.unit)}</div>
+      </div>`;
+    document.getElementById('opUnit').textContent = it.unit;
+    renderAfter();
+  }
+
+  function setOpType(type) {
+    opType = type;
+    document.querySelectorAll('.op-type').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+    document.getElementById('opSubmit').textContent = t(type === '入庫' ? 'submitIn' : 'submitOut');
+    renderAfter();
+  }
+
+  function stepQty(d) {
+    const el = document.getElementById('opQty');
+    el.value = fmtQty(Math.max(1, (Number(el.value) || 0) + d));
+    renderAfter();
+  }
+
+  function renderAfter() {
+    const el = document.getElementById('afterPreview');
+    if (!opItem) { el.textContent = ''; return; }
+    const raw = document.getElementById('opQty').value;
+    const qty = Number(raw);
+    if (raw === '' || !isFinite(qty)) { el.textContent = ''; return; }
+    const after = Number(opItem.quantity) + (opType === '入庫' ? qty : -qty);
+    el.classList.toggle('ng', after < 0);
+    el.textContent = after < 0
+      ? t('notEnough', { n: fmtQty(opItem.quantity) + opItem.unit })
+      : t('afterQty', { a: fmtQty(opItem.quantity) + opItem.unit, b: fmtQty(after) + opItem.unit });
+  }
+
+  function backToScan() {
+    opItem = null;
+    showStep('scan');
+  }
+
+  async function submitOperation() {
+    if (!opItem) return;
+    const raw = document.getElementById('opQty').value;
+    const qty = Number(raw);
+    if (raw === '' || !isFinite(qty) || qty <= 0) { alert(t('needQty')); return; }
+    if (opType === '出庫' && qty > Number(opItem.quantity)) { alert(t('notEnough', { n: fmtQty(opItem.quantity) + opItem.unit })); return; }
+    if (!staffName) { openNameModal(); return; }
+
+    const it = opItem;
+    const btn = document.getElementById('opSubmit');
+    btn.disabled = true;
+    showLoading(t('saving'));
+    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation', {
+      p_item_id: it.id, p_type: opType, p_qty: qty, p_staff: staffName,
+    });
+    hideLoading();
+    btn.disabled = false;
+    if (error) {
+      console.error(error);
+      alert(String(error.message).includes('not_enough_stock') ? t('errNotEnough') : t('errGeneral'));
+      loadItems();
+      return;
+    }
+    document.getElementById('doneMsg').textContent = it.name;
+    document.getElementById('doneSub').textContent = t('doneSub', {
+      type: typeLabel(opType), q: (opType === '入庫' ? '+' : '−') + fmtQty(qty) + it.unit, n: fmtQty(data) + it.unit,
+    });
+    opItem = null;
+    showStep('done');
+    loadItems();
+  }
+
+  // 今日の自分の記録（確認用）
+  async function loadMyLog() {
+    const card = document.getElementById('myLogCard');
+    if (!staffName) { card.classList.add('hidden'); return; }
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const { data, error } = await supabaseClient
+      .from('zaiko_history')
+      .select('item_name, op_type, change_qty, unit, created_at')
+      .eq('staff_name', staffName)
+      .in('op_type', ['入庫', '出庫'])
+      .gte('created_at', start.toISOString())
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (error || !data?.length) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    document.getElementById('myLog').innerHTML = data.map(r => {
+      const d = new Date(r.created_at);
+      const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const ch = Number(r.change_qty);
+      return `<div class="log-row"><span><span class="muted">${hm}</span> <span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span>${escapeHtml(r.item_name)}</span>`
+        + `<span class="log-qty">${ch > 0 ? '+' : ''}${fmtQty(ch)}${escapeHtml(r.unit)}</span></div>`;
+    }).join('');
+  }
+
+  // 一覧から選ぶ
+  function openPickModal() {
+    pickCategory = 'ALL';
+    document.getElementById('pickSearch').value = '';
+    renderPickList();
+    openModal('pickModal');
+  }
+
+  function renderPickList() {
+    const cats = [...new Set(items.map(catOf))].sort((a, b) => a.localeCompare(b, 'ja'));
+    const chips = document.getElementById('pickChips');
+    chips.innerHTML = `<button type="button" class="chip ${pickCategory === 'ALL' ? 'active' : ''}" data-cat="ALL">${t('all')}</button>`
+      + cats.map(c => `<button type="button" class="chip ${pickCategory === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+    chips.querySelectorAll('.chip').forEach(b => b.onclick = () => { pickCategory = b.dataset.cat; renderPickList(); });
+
+    const q = document.getElementById('pickSearch').value.trim().toLowerCase();
+    const list = items.filter(it => (pickCategory === 'ALL' || catOf(it) === pickCategory)
+      && (!q || [it.name, it.barcode, it.category].some(v => (v || '').toLowerCase().includes(q))));
+    document.getElementById('pickList').innerHTML = !items.length
+      ? `<p class="note">${t('noItems')}</p>`
+      : list.length
+        ? list.map(it => `
+          <div class="item-card ${isLow(it) ? 'low' : ''}" data-id="${it.id}">
+            ${thumbHtml(it.image_url, 'sm')}
+            <div class="item-main"><div class="item-sub">${escapeHtml(catOf(it))}</div><div class="item-name" style="font-size:15px">${escapeHtml(it.name)}</div></div>
+            <div class="item-qty"><b style="font-size:18px">${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
+          </div>`).join('')
+        : `<p class="note">${t('noMatch')}</p>`;
+    document.querySelectorAll('#pickList .item-card').forEach(el => el.onclick = () => selectItem(items.find(i => i.id === el.dataset.id)));
+  }
+
+  // ── バーコード読み取り ─────────────────────────────
+  function scanFormats() {
+    const F = Html5QrcodeSupportedFormats;
+    return [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE];
+  }
+
+  async function openScanner() {
+    if (!staffName) { openNameModal(); return; }
+    document.getElementById('manualBarcode').value = '';
+    openModal('scanModal');
+    const status = document.getElementById('scanStatus');
+    status.textContent = t('scanStarting');
+    if (typeof Html5Qrcode === 'undefined') { status.textContent = t('scanCamError'); return; }
+    try {
+      scanner = new Html5Qrcode('reader', { formatsToSupport: scanFormats(), experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: (w) => { const width = Math.floor(w * 0.85); return { width, height: Math.max(60, Math.floor(width * 0.45)) }; } },
+        text => onScanned(text),
+        () => {}
+      );
+      status.textContent = t('scanReady');
+    } catch (err) {
+      console.error(err);
+      status.textContent = t('scanCamError');
+    }
+  }
+
+  async function stopScanner() {
+    if (!scanner) return;
+    try { if (scanner.isScanning) await scanner.stop(); } catch (_) {}
+    try { scanner.clear(); } catch (_) {}
+    scanner = null;
+  }
+
+  async function closeScanner() {
+    await stopScanner();
+    closeModal('scanModal');
+  }
+
+  async function scanFromFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    await stopScanner();
+    try {
+      const reader = new Html5Qrcode('reader', { formatsToSupport: scanFormats(), verbose: false });
+      onScanned(await reader.scanFile(file, false));
+    } catch (_) {
+      alert(t('scanFail'));
+    }
+  }
+
+  function useManualBarcode() {
+    const v = document.getElementById('manualBarcode').value.trim();
+    if (v) onScanned(v);
+  }
+
+  let scanHandled = false;
+  async function onScanned(text) {
+    if (scanHandled) return;
+    scanHandled = true;
+    setTimeout(() => { scanHandled = false; }, 800);
+    beep();
+    await closeScanner();
+    const code = String(text).trim();
+    let found = items.find(i => i.barcode === code);
+    if (!found) {
+      // 直前に管理者が登録した品目かもしれないので読み直してからもう一度さがす
+      await loadItems();
+      found = items.find(i => i.barcode === code);
+    }
+    if (found) selectItem(found);
+    else alert(t('notRegistered', { code }));
+  }
+
+  function beep() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 1800;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.12);
+    } catch (_) {}
+    if (navigator.vibrate) navigator.vibrate(80);
+  }
+</script>
+</body>
+</html>
