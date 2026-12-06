@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - 在庫管理</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f7f0;
+      min-height: 100vh;
+      padding-bottom: 86px;
+      color: #222;
+    }
+
+    header {
+      background: #2e5c28;
+      color: #fff;
+      padding: 11px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-back {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .header-title { font-size: 17px; font-weight: 800; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .staff-badge {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 20px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      max-width: 46%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+    .staff-badge.empty { background: #ffcc80; color: #4e2c00; border-color: #ffcc80; }
+
+    main { max-width: 820px; margin: 0 auto; padding: 14px 12px; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+
+    .card-title { font-size: 16px; font-weight: 800; color: #1a3d17; margin-bottom: 12px; }
+    .note { font-size: 13px; color: #555; line-height: 1.7; }
+    .muted { color: #888; font-size: 12px; }
+    .hidden { display: none !important; }
+
+    .btn {
+      padding: 9px 13px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1.5px solid #c8e0c4;
+      background: #fff;
+      color: #2e5c28;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+    .btn-primary { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .btn-danger { color: #c62828; border-color: #f2c4c4; }
+    .btn-big { width: 100%; padding: 15px; font-size: 17px; border-radius: 12px; }
+
+    input[type=text], input[type=number], input[type=search], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #c8e0c4;
+      border-radius: 9px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea { font-size: 13px; min-height: 140px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #66bb6a; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 800; color: #1a3d17; margin-bottom: 5px; }
+    .field .req { color: #c62828; margin-left: 3px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > input { flex: 1; min-width: 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 16px;
+      border: 1.5px solid #dce9dc;
+      background: #f4f8f3;
+      font-size: 13px;
+      font-weight: 700;
+      color: #333;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .chip.active { background: #2e5c28; border-color: #2e5c28; color: #fff; }
+    .chip-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; }
+
+    /* ── 在庫一覧 ── */
+    .search-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .search-row input { flex: 1; min-width: 0; }
+
+    .low-alert {
+      background: #fdecea;
+      border: 2px solid #f5c2bd;
+      color: #b71c1c;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .low-alert span { flex: 1; }
+
+    .group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 4px 6px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #1a3d17;
+    }
+    .group-head small { font-weight: 600; color: #777; font-size: 12px; }
+
+    .item-card {
+      background: #fff;
+      border: 1.5px solid #e2ece0;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .item-card.low { background: #fff5f4; border-color: #f5c2bd; }
+    .item-card:active { transform: scale(0.99); }
+
+    .thumb {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #f1f5f0;
+      border: 1px solid #e2ece0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    .thumb.sm { width: 40px; height: 40px; font-size: 18px; }
+
+    .item-main { flex: 1; min-width: 0; }
+    .item-name { font-size: 15px; font-weight: 800; color: #222; word-break: break-all; }
+    .item-sub { font-size: 11px; color: #888; margin-top: 2px; word-break: break-all; }
+
+    .item-qty { text-align: right; flex-shrink: 0; }
+    .item-qty b { font-size: 22px; color: #2e5c28; }
+    .item-card.low .item-qty b { color: #c62828; }
+    .item-qty small { font-size: 12px; color: #666; margin-left: 2px; }
+    .low-tag { display: block; font-size: 11px; color: #c62828; font-weight: 800; }
+
+    .edit-btn {
+      border: 1.5px solid #dce9dc;
+      background: #f7faf6;
+      border-radius: 9px;
+      width: 38px;
+      height: 38px;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .empty { text-align: center; color: #999; font-size: 14px; padding: 30px 10px; background: #fff; border-radius: 12px; }
+
+    /* ── 入出庫 ── */
+    .op-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .op-type {
+      border: 2px solid #dce9dc;
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 4px;
+      font-family: inherit;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 800;
+      color: #444;
+      line-height: 1.4;
+    }
+    .op-type .ic { display: block; font-size: 24px; }
+    .op-type.active.in  { background: #e3f2fd; border-color: #1e88e5; color: #0d47a1; }
+    .op-type.active.out { background: #fff3e0; border-color: #fb8c00; color: #8a4b00; }
+    .op-type.active.set { background: #eceff1; border-color: #455a64; color: #263238; }
+
+    .suggest {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      margin-top: 4px;
+      background: #fff;
+      border: 1.5px solid #c8e0c4;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      max-height: 280px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+    .suggest-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eef3ed; }
+    .suggest-item:hover { background: #f4f8f3; }
+
+    .selected-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f4f8f3;
+      border: 2px solid #a5d6a7;
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+
+    .qty-row { display: flex; align-items: center; gap: 10px; }
+    .qty-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      border: 1.5px solid #c8e0c4;
+      background: #f4f8f3;
+      font-size: 28px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #2e5c28;
+      flex-shrink: 0;
+    }
+    .qty-row input { text-align: center; font-size: 26px; font-weight: 800; padding: 8px; }
+    .qty-unit { font-size: 15px; font-weight: 800; color: #555; flex-shrink: 0; min-width: 2em; }
+    .after-preview { margin-top: 8px; font-size: 14px; font-weight: 700; color: #444; text-align: center; }
+    .after-preview.ng { color: #c62828; }
+
+    /* ── 写真 ── */
+    .photo-row { display: flex; align-items: center; gap: 10px; }
+    .photo-preview { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; border: 1px solid #ddd; }
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border: 2px dashed #a5d6a7;
+      border-radius: 10px;
+      background: #f4f8f3;
+      color: #2e5c28;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* ── 分析 ── */
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .kpi { background: #fff; border-radius: 12px; padding: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+    .kpi small { display: block; font-size: 11px; color: #777; font-weight: 700; }
+    .kpi b { font-size: 22px; color: #1a3d17; }
+    .chart-box { position: relative; height: 240px; }
+    .chart-box.sm { height: 220px; }
+    .rank-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 4px; border-bottom: 1px solid #eef3ed; font-size: 14px; }
+    .rank-row b { color: #8a4b00; flex-shrink: 0; }
+
+    /* ── 記録 ── */
+    .log-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #fff; border-radius: 10px; padding: 9px 11px; margin-bottom: 6px; border: 1px solid #e8efe6; }
+    .log-type { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; margin-right: 4px; }
+    .t-入庫 { background: #e3f2fd; color: #0d47a1; }
+    .t-出庫 { background: #fff3e0; color: #8a4b00; }
+    .t-棚卸 { background: #455a64; color: #fff; }
+    .t-登録 { background: #e8f5e9; color: #1b5e20; }
+    .t-修正 { background: #f3e5f5; color: #6a1b9a; }
+    .log-name { font-weight: 800; font-size: 14px; word-break: break-all; }
+    .log-meta { font-size: 11px; color: #888; margin-top: 2px; }
+    .log-qty { text-align: right; flex-shrink: 0; font-size: 15px; font-weight: 800; }
+    .log-qty small { display: block; font-size: 11px; color: #888; font-weight: 600; }
+
+    /* ── 下のタブ ── */
+    nav.tabs {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid #dce9dc;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+      display: flex;
+      justify-content: space-around;
+      padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+      z-index: 90;
+    }
+    nav.tabs button {
+      flex: 1;
+      border: none;
+      background: none;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      color: #8a9a88;
+      cursor: pointer;
+      padding: 4px 0;
+      line-height: 1.3;
+    }
+    nav.tabs button .ic { display: block; font-size: 22px; filter: grayscale(0.7); opacity: 0.7; }
+    nav.tabs button.active { color: #2e5c28; }
+    nav.tabs button.active .ic { filter: none; opacity: 1; }
+
+    /* ── モーダル ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px 16px;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; color: #1a3d17; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-close { border: none; background: #f0f0f0; border-radius: 50%; width: 34px; height: 34px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+
+    .sign-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .sign-tab { padding: 6px 12px; border-radius: 16px; border: 1.5px solid #dce9dc; background: #fff; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
+    .sign-tab.active { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .sign-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+    .sign-name-btn { padding: 12px 6px; border-radius: 10px; border: 1.5px solid #dce9dc; background: #f7faf6; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; word-break: break-all; }
+    .sign-name-btn.selected { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+
+    #reader { width: 100%; min-height: 240px; background: #111; border-radius: 12px; overflow: hidden; }
+    #reader video { width: 100% !important; border-radius: 12px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 96px;
+      transform: translateX(-50%);
+      background: #1a3d17;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 24px;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 300;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .loading-mask { position: fixed; inset: 0; background: rgba(255,255,255,0.6); z-index: 250; display: none; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; color: #2e5c28; }
+    .loading-mask.open { display: flex; }
+
+    @media (min-width: 700px) {
+      nav.tabs { justify-content: center; gap: 30px; }
+      nav.tabs button { flex: 0 0 90px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="btn-back" id="backBtn" href="staff.html">←</a>
+  <div class="header-title" id="pageTitle">📦 在庫管理</div>
+  <button type="button" class="staff-badge" id="staffBadge" onclick="openNameModal()">👤</button>
+</header>
+
+<main>
+  <!-- ── 在庫一覧 ── -->
+  <section class="view active" id="view-list">
+    <div class="search-row">
+      <input type="search" id="searchInput" oninput="renderList()">
+      <button type="button" class="btn" onclick="openScanner('list')">📷</button>
+      <button type="button" class="btn" onclick="reloadAll()">🔄</button>
+    </div>
+    <div class="chip-scroll" id="categoryChips"></div>
+    <div class="low-alert hidden" id="lowAlert">
+      <span>⚠️ <span id="lowAlertText"></span></span>
+      <button type="button" class="btn btn-danger" id="lowAlertBtn" onclick="toggleLowOnly()"></button>
+    </div>
+    <div id="itemList"></div>
+    <div class="card hidden" id="adminTools" style="margin-top:18px">
+      <div class="card-title">管理者メニュー</div>
+      <div class="row" style="flex-wrap:wrap">
+        <button type="button" class="btn" onclick="openImportModal()">📥 スプレッドシートから取り込む</button>
+        <button type="button" class="btn" onclick="downloadItemsCsv()">📄 在庫一覧をCSVで保存</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 入出庫 ── -->
+  <section class="view" id="view-op">
+    <div class="card">
+      <div class="op-types">
+        <button type="button" class="op-type in" data-type="入庫" onclick="setOpType('入庫')"><span class="ic">➕</span><span data-t="opIn"></span></button>
+        <button type="button" class="op-type out" data-type="出庫" onclick="setOpType('出庫')"><span class="ic">➖</span><span data-t="opOut"></span></button>
+        <button type="button" class="op-type set" data-type="棚卸" onclick="setOpType('棚卸')"><span class="ic">📝</span><span data-t="opSet"></span></button>
+      </div>
+      <p class="note" id="opHint" style="margin-bottom:12px"></p>
+
+      <div class="field" style="position:relative">
+        <label data-t="selectItem"></label>
+        <div class="row">
+          <input type="text" id="opSearch" autocomplete="off" oninput="renderSuggest()" onfocus="renderSuggest()">
+          <button type="button" class="btn" onclick="openPickModal()" data-t="listBtn"></button>
+          <button type="button" class="btn btn-primary" onclick="openScanner('op')">📷</button>
+        </div>
+        <div class="suggest hidden" id="opSuggest"></div>
+        <div id="opSelected"></div>
+      </div>
+
+      <div class="field">
+        <label id="opQtyLabel"></label>
+        <div class="qty-row">
+          <button type="button" class="qty-btn" onclick="stepQty(-1)">−</button>
+          <input type="number" id="opQty" value="1" min="0" step="any" inputmode="decimal" oninput="renderAfterPreview()">
+          <span class="qty-unit" id="opUnit"></span>
+          <button type="button" class="qty-btn" onclick="stepQty(1)">＋</button>
+        </div>
+        <div class="after-preview" id="afterPreview"></div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-big" id="opSubmit" onclick="submitOperation()"></button>
+    </div>
+  </section>
+
+  <!-- ── 品目の登録・修正 ── -->
+  <section class="view" id="view-item">
+    <div class="card">
+      <div class="modal-title" style="margin-bottom:14px">
+        <span id="itemFormTitle"></span>
+        <button type="button" class="btn hidden" id="itemCancelBtn" onclick="resetItemForm(); showView('list')" data-t="cancel"></button>
+      </div>
+
+      <div class="field">
+        <label data-t="fBarcode"></label>
+        <div class="row">
+          <input type="text" id="fBarcode" inputmode="numeric" autocomplete="off" placeholder="4900000000000">
+          <button type="button" class="btn btn-primary" onclick="openScanner('item')">📷</button>
+        </div>
+        <div class="muted" style="margin-top:4px" data-t="fBarcodeNote"></div>
+      </div>
+
+      <div class="field">
+        <label><span data-t="fName"></span><span class="req">*</span></label>
+        <input type="text" id="fName" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label data-t="fCategory"></label>
+        <input type="text" id="fCategory" autocomplete="off" list="categoryList">
+        <datalist id="categoryList"></datalist>
+        <div class="chips" id="fCategoryChips"></div>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label id="fQtyLabel"></label>
+          <input type="number" id="fQty" value="0" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label data-t="fUnit"></label>
+          <input type="text" id="fUnit" value="本" autocomplete="off">
+          <div class="chips" id="fUnitChips"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label data-t="fMinQty"></label>
+        <input type="number" id="fMinQty" value="1" min="0" step="any" inputmode="decimal" style="max-width:160px">
+        <div class="muted" style="margin-top:4px" data-t="fMinQtyNote"></div>
+      </div>
+
+      <div class="field">
+        <label data-t="fPhoto"></label>
+        <div class="photo-row">
+          <img id="fPhotoPreview" class="photo-preview hidden" alt="">
+          <label class="file-label">📷 <span data-t="fPhotoBtn"></span>
+            <input type="file" id="fPhotoFile" accept="image/*" capture="environment" class="hidden" onchange="onPhotoSelected(event)">
+          </label>
+          <button type="button" class="btn btn-danger hidden" id="fPhotoClear" onclick="clearPhoto()">✕</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label data-t="fNote"></label>
+        <input type="text" id="fNote" autocomplete="off">
+      </div>
+
+      <button type="button" class="btn btn-primary btn-big" onclick="submitItem()" id="itemSubmit"></button>
+      <button type="button" class="btn btn-danger btn-big hidden" style="margin-top:12px" id="itemDeleteBtn" onclick="deleteItem()">🗑️ この品目を削除する（管理者）</button>
+    </div>
+  </section>
+
+  <!-- ── 分析 ── -->
+  <section class="view" id="view-stats">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="card-title" style="margin:0" data-t="statsTitle"></div>
+      <div class="row">
+        <button type="button" class="chip active" id="periodMonthly" onclick="setStatsPeriod('monthly')" data-t="monthly"></button>
+        <button type="button" class="chip" id="periodYearly" onclick="setStatsPeriod('yearly')" data-t="yearly"></button>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><small data-t="kpiIn"></small><b id="kpiIn">0</b></div>
+      <div class="kpi"><small data-t="kpiOut"></small><b id="kpiOut">0</b></div>
+      <div class="kpi"><small data-t="kpiLow"></small><b id="kpiLow">0</b></div>
+    </div>
+    <div class="card">
+      <div class="card-title" id="timelineTitle"></div>
+      <div class="chart-box"><canvas id="chartTimeline"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-t="categoryShare"></div>
+      <div class="chart-box sm"><canvas id="chartCategory"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-t="ranking"></div>
+      <div id="rankingList"></div>
+    </div>
+  </section>
+
+  <!-- ── 記録 ── -->
+  <section class="view" id="view-log">
+    <div class="search-row">
+      <input type="search" id="logSearch" oninput="renderLog()">
+      <button type="button" class="btn" onclick="downloadHistoryCsv()">📄 CSV</button>
+    </div>
+    <p class="muted" style="margin:0 4px 8px" data-t="logNote"></p>
+    <div id="logList"></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button type="button" data-view="list" class="active" onclick="showView('list')"><span class="ic">📦</span><span data-t="tabList"></span></button>
+  <button type="button" data-view="op" onclick="showView('op')"><span class="ic">🔄</span><span data-t="tabOp"></span></button>
+  <button type="button" data-view="item" onclick="resetItemForm(); showView('item')"><span class="ic">➕</span><span data-t="tabItem"></span></button>
+  <button type="button" data-view="stats" onclick="showView('stats')"><span class="ic">📊</span><span data-t="tabStats"></span></button>
+  <button type="button" data-view="log" onclick="showView('log')"><span class="ic">📜</span><span data-t="tabLog"></span></button>
+</nav>
+
+<!-- 名前を選ぶ -->
+<div class="overlay" id="nameModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="nameTitle"></span><button type="button" class="modal-close" onclick="closeModal('nameModal')">✕</button></div>
+    <p class="note" style="margin-bottom:10px" data-t="nameNote"></p>
+    <div id="namePicker"></div>
+  </div>
+</div>
+
+<!-- 品目を一覧から選ぶ -->
+<div class="overlay" id="pickModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="selectItem"></span><button type="button" class="modal-close" onclick="closeModal('pickModal')">✕</button></div>
+    <input type="search" id="pickSearch" oninput="renderPickList()" style="margin-bottom:8px">
+    <div class="chip-scroll" id="pickChips"></div>
+    <div id="pickList"></div>
+  </div>
+</div>
+
+<!-- バーコードを読む -->
+<div class="overlay" id="scanModal">
+  <div class="modal">
+    <div class="modal-title"><span data-t="scanTitle"></span><button type="button" class="modal-close" onclick="closeScanner()">✕</button></div>
+    <div id="reader"></div>
+    <p class="note" style="margin:10px 0" id="scanStatus"></p>
+    <label class="file-label" style="width:100%;justify-content:center">🖼️ <span data-t="scanFromPhoto"></span>
+      <input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanFromFile(event)">
+    </label>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="manualBarcode" inputmode="numeric" autocomplete="off">
+      <button type="button" class="btn btn-primary" onclick="useManualBarcode()" data-t="ok"></button>
+    </div>
+  </div>
+</div>
+
+<!-- 取り込み（管理者） -->
+<div class="overlay" id="importModal">
+  <div class="modal">
+    <div class="modal-title"><span>📥 スプレッドシートから取り込む</span><button type="button" class="modal-close" onclick="closeModal('importModal')">✕</button></div>
+    <p class="note" style="margin-bottom:10px">
+      これまでのGoogleスプレッドシート（在庫のシート）を、<b>見出しの行ごと</b>範囲選択してコピーし、下に貼り付けてください。<br>
+      見出しの名前から「バーコード（JAN）」「商品名」「カテゴリ（グループ）」「在庫数」「単位」「画像URL」の列を自動で見つけます。<br>
+      同じバーコードの品目がすでにある場合は、その品目を上書きします。
+    </p>
+    <textarea id="importText" placeholder="ここに貼り付け" oninput="previewImport()"></textarea>
+    <div class="field" style="margin-top:10px">
+      <label>単位の列がないときの単位</label>
+      <input type="text" id="importUnit" value="個" style="max-width:120px" oninput="previewImport()">
+    </div>
+    <div class="note" id="importPreview" style="margin:8px 0 12px"></div>
+    <button type="button" class="btn btn-primary btn-big" id="importRunBtn" onclick="runImport()" disabled>取り込む</button>
+  </div>
+</div>
+
+<div class="loading-mask" id="loadingMask"><span id="loadingText">…</span></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // ============================================================
+  // 在庫管理（農薬など）
+  //  もとは別アプリ「バーコード在庫アプリ」（Googleスプレッドシート＋Apps Script）。
+  //  データは Supabase（zaiko_items / zaiko_history、写真は Storage の zaiko-images）。
+  //  入出庫・品目の保存は関数（zaiko_stock_operation / zaiko_save_item）で行う。
+  //  管理者（admin.html から）とスタッフ（staff.html のメニューから）の両方が使う。
+  //  操作した人の名前は、作業日報と同じ社員リストから選ぶ（日報で選んだ名前を引き継ぐ）。
+  // ============================================================
+
+  const I18N = {
+    ja: {
+      title: '📦 在庫管理', back: '← メニュー', backAdmin: '← 管理画面',
+      tabList: '在庫', tabOp: '入出庫', tabItem: '登録', tabStats: '分析', tabLog: '記録',
+      search: '🔍 名前・バーコード・グループでさがす', all: 'すべて', uncategorized: '未分類',
+      lowAlert: '残りわずかの品目が {n} 件あります', lowShow: '見る', lowHide: 'すべて表示',
+      lowTag: '残りわずか', noItems: '品目がありません。「登録」から追加してください', noMatch: '見つかりません',
+      updated: '更新', total: '合計', items: '件',
+      opIn: '入れる（入庫）', opOut: '使う（出庫）', opSet: '数える（棚卸）',
+      opHintIn: '買ってきた・届いた数を入れます。', opHintOut: '使った・持ち出した数を入れます。', opHintSet: '実際に数えた数を入れると、在庫をその数にそろえます。',
+      selectItem: '品目を選ぶ', listBtn: '一覧', itemSearch: '名前・バーコード',
+      qtyLabel: '数', qtyLabelSet: '実際の数', stockNow: '今の在庫', afterQty: '→ 操作後 {n}',
+      notEnough: '在庫が足りません（今 {n}）', notEnoughShort: '在庫が足りません。もう一度確認してください。',
+      submitIn: '入庫する（＋）', submitOut: '出庫する（−）', submitSet: 'この数にそろえる',
+      needItem: '品目を選んでください', needQty: '数を正しく入れてください',
+      doneOp: '{name}：{type}しました（在庫 {n}）',
+      typeLabel: { '入庫': '入庫', '出庫': '出庫', '棚卸': '棚卸', '登録': '登録', '修正': '修正' },
+      newItem: '➕ 品目の登録', editItem: '✏️ 品目の修正', cancel: 'やめる',
+      fBarcode: 'バーコード（JAN）', fBarcodeNote: 'バーコードのない品目は空のままで登録できます',
+      fName: '名前', fCategory: 'グループ', fUnit: '単位', fQtyNew: 'はじめの在庫数', fQtyEdit: '今の在庫数',
+      fMinQty: '「残りわずか」にする数', fMinQtyNote: '在庫がこの数以下になると赤く表示します',
+      fPhoto: '写真', fPhotoBtn: '写真を撮る・選ぶ', fNote: 'メモ',
+      saveNew: '登録する', saveEdit: '変更を保存する', needName: '名前を入れてください',
+      savedNew: '登録しました', savedEdit: '保存しました', saving: '保存中…',
+      dupBarcode: 'このバーコードはすでに登録されています', dupBarcodeEdit: 'このバーコードはすでに登録されています。その品目を開きますか？',
+      notRegistered: 'バーコード {code} は未登録です。新しく登録しますか？',
+      statsTitle: '📊 分析', monthly: '月別', yearly: '年別',
+      kpiIn: '入庫の回数', kpiOut: '出庫の回数', kpiLow: '残りわずか',
+      timelineMonthly: '月別 入庫・出庫の回数（直近12か月）', timelineYearly: '年別 入庫・出庫の回数',
+      categoryShare: 'グループ別 出庫の回数', ranking: 'よく使う品目（出庫の合計・直近12か月）',
+      noData: 'データがありません', countUnit: '回',
+      logNote: '新しい順に200件まで表示します。CSVはすべての記録を保存します。', staffLabel: '担当',
+      nameTitle: '👤 あなたの名前', nameNote: '入出庫・登録の記録に残る名前です。このスマホに記憶します。',
+      nameNone: '名前を選ぶ', needName2: '先に名前を選んでください', me: '自分',
+      scanTitle: '📷 バーコードを読む', scanStarting: 'カメラを起動しています…',
+      scanReady: '枠の中にバーコードを合わせてください', scanCamError: 'カメラを使えません。下の「写真から読む」か、番号を手で入れてください。',
+      scanFromPhoto: '写真から読む', scanFail: 'バーコードを読み取れませんでした。もう一度撮ってください。',
+      manual: '番号を手で入れる', ok: 'OK',
+      loading: '読み込み中…', error: 'エラーが発生しました', loadError: '読み込みに失敗しました。通信を確認してください。',
+    },
+    id: {
+      title: '📦 Stok', back: '← Menu', backAdmin: '← Admin',
+      tabList: 'Stok', tabOp: 'Masuk/Keluar', tabItem: 'Daftar', tabStats: 'Analisis', tabLog: 'Catatan',
+      search: '🔍 Cari nama / barcode / grup', all: 'Semua', uncategorized: 'Tanpa grup',
+      lowAlert: 'Ada {n} barang yang hampir habis', lowShow: 'Lihat', lowHide: 'Tampilkan semua',
+      lowTag: 'Hampir habis', noItems: 'Belum ada barang. Tambahkan dari "Daftar"', noMatch: 'Tidak ditemukan',
+      updated: 'Diperbarui', total: 'Total', items: 'barang',
+      opIn: 'Masuk', opOut: 'Pakai (keluar)', opSet: 'Hitung (stok opname)',
+      opHintIn: 'Masukkan jumlah yang dibeli / datang.', opHintOut: 'Masukkan jumlah yang dipakai / dibawa.', opHintSet: 'Masukkan jumlah hasil hitungan. Stok akan disamakan.',
+      selectItem: 'Pilih barang', listBtn: 'Daftar', itemSearch: 'Nama / barcode',
+      qtyLabel: 'Jumlah', qtyLabelSet: 'Jumlah sebenarnya', stockNow: 'Stok sekarang', afterQty: '→ Setelah {n}',
+      notEnough: 'Stok tidak cukup (sekarang {n})', notEnoughShort: 'Stok tidak cukup. Periksa lagi.',
+      submitIn: 'Masukkan (+)', submitOut: 'Keluarkan (−)', submitSet: 'Samakan ke jumlah ini',
+      needItem: 'Pilih barang', needQty: 'Masukkan jumlah dengan benar',
+      doneOp: '{name}: {type} selesai (stok {n})',
+      typeLabel: { '入庫': 'Masuk', '出庫': 'Keluar', '棚卸': 'Opname', '登録': 'Daftar', '修正': 'Ubah' },
+      newItem: '➕ Daftarkan barang', editItem: '✏️ Ubah barang', cancel: 'Batal',
+      fBarcode: 'Barcode (JAN)', fBarcodeNote: 'Barang tanpa barcode boleh dikosongkan',
+      fName: 'Nama', fCategory: 'Grup', fUnit: 'Satuan', fQtyNew: 'Stok awal', fQtyEdit: 'Stok sekarang',
+      fMinQty: 'Batas "hampir habis"', fMinQtyNote: 'Jika stok sama atau kurang dari angka ini, tampil merah',
+      fPhoto: 'Foto', fPhotoBtn: 'Ambil / pilih foto', fNote: 'Catatan',
+      saveNew: 'Daftarkan', saveEdit: 'Simpan perubahan', needName: 'Masukkan nama barang',
+      savedNew: 'Sudah didaftarkan', savedEdit: 'Sudah disimpan', saving: 'Menyimpan…',
+      dupBarcode: 'Barcode ini sudah terdaftar', dupBarcodeEdit: 'Barcode ini sudah terdaftar. Buka barang itu?',
+      notRegistered: 'Barcode {code} belum terdaftar. Daftarkan sekarang?',
+      statsTitle: '📊 Analisis', monthly: 'Bulanan', yearly: 'Tahunan',
+      kpiIn: 'Kali masuk', kpiOut: 'Kali keluar', kpiLow: 'Hampir habis',
+      timelineMonthly: 'Jumlah masuk/keluar per bulan (12 bulan)', timelineYearly: 'Jumlah masuk/keluar per tahun',
+      categoryShare: 'Keluar per grup', ranking: 'Barang yang sering dipakai (12 bulan)',
+      noData: 'Tidak ada data', countUnit: 'kali',
+      logNote: 'Menampilkan 200 catatan terbaru. CSV menyimpan semua catatan.', staffLabel: 'Oleh',
+      nameTitle: '👤 Nama Anda', nameNote: 'Nama ini disimpan di catatan. Diingat di HP ini.',
+      nameNone: 'Pilih nama', needName2: 'Pilih nama Anda terlebih dahulu', me: 'Saya',
+      scanTitle: '📷 Baca barcode', scanStarting: 'Menyalakan kamera…',
+      scanReady: 'Arahkan barcode ke dalam bingkai', scanCamError: 'Kamera tidak bisa dipakai. Gunakan "Baca dari foto" atau ketik nomornya.',
+      scanFromPhoto: 'Baca dari foto', scanFail: 'Barcode tidak terbaca. Coba foto lagi.',
+      manual: 'Ketik nomor', ok: 'OK',
+      loading: 'Memuat…', error: 'Terjadi kesalahan', loadError: 'Gagal memuat. Periksa koneksi.',
+    },
+    km: {
+      title: '📦 ស្តុក', back: '← ម៉ឺនុយ', backAdmin: '← អ្នកគ្រប់គ្រង',
+      tabList: 'ស្តុក', tabOp: 'ចូល/ចេញ', tabItem: 'ចុះឈ្មោះ', tabStats: 'វិភាគ', tabLog: 'កំណត់ត្រា',
+      search: '🔍 ស្វែងរកឈ្មោះ / បាកូដ / ក្រុម', all: 'ទាំងអស់', uncategorized: 'គ្មានក្រុម',
+      lowAlert: 'មានទំនិញ {n} ជិតអស់', lowShow: 'មើល', lowHide: 'បង្ហាញទាំងអស់',
+      lowTag: 'ជិតអស់', noItems: 'មិនទាន់មានទំនិញទេ។ បន្ថែមពី "ចុះឈ្មោះ"', noMatch: 'រកមិនឃើញ',
+      updated: 'កែប្រែ', total: 'សរុប', items: 'មុខ',
+      opIn: 'ដាក់ចូល', opOut: 'ប្រើ (ចេញ)', opSet: 'រាប់ (ផ្ទៀងផ្ទាត់)',
+      opHintIn: 'បញ្ចូលចំនួនដែលបានទិញ / មកដល់។', opHintOut: 'បញ្ចូលចំនួនដែលបានប្រើ / យកចេញ។', opHintSet: 'បញ្ចូលចំនួនដែលរាប់ពិតប្រាកដ។ ស្តុកនឹងស្មើនឹងចំនួននេះ។',
+      selectItem: 'ជ្រើសរើសទំនិញ', listBtn: 'បញ្ជី', itemSearch: 'ឈ្មោះ / បាកូដ',
+      qtyLabel: 'ចំនួន', qtyLabelSet: 'ចំនួនពិត', stockNow: 'ស្តុកឥឡូវ', afterQty: '→ បន្ទាប់ {n}',
+      notEnough: 'ស្តុកមិនគ្រប់ (ឥឡូវ {n})', notEnoughShort: 'ស្តុកមិនគ្រប់។ សូមពិនិត្យម្តងទៀត។',
+      submitIn: 'ដាក់ចូល (+)', submitOut: 'ដកចេញ (−)', submitSet: 'កំណត់ជាចំនួននេះ',
+      needItem: 'សូមជ្រើសរើសទំនិញ', needQty: 'សូមបញ្ចូលចំនួនឱ្យត្រឹមត្រូវ',
+      doneOp: '{name}: {type} រួចរាល់ (ស្តុក {n})',
+      typeLabel: { '入庫': 'ចូល', '出庫': 'ចេញ', '棚卸': 'រាប់', '登録': 'ចុះឈ្មោះ', '修正': 'កែ' },
+      newItem: '➕ ចុះឈ្មោះទំនិញ', editItem: '✏️ កែទំនិញ', cancel: 'បោះបង់',
+      fBarcode: 'បាកូដ (JAN)', fBarcodeNote: 'ទំនិញគ្មានបាកូដ អាចទុកទទេបាន',
+      fName: 'ឈ្មោះ', fCategory: 'ក្រុម', fUnit: 'ឯកតា', fQtyNew: 'ស្តុកដំបូង', fQtyEdit: 'ស្តុកឥឡូវ',
+      fMinQty: 'ចំនួន "ជិតអស់"', fMinQtyNote: 'បើស្តុកតិចជាង ឬស្មើចំនួននេះ នឹងបង្ហាញពណ៌ក្រហម',
+      fPhoto: 'រូបថត', fPhotoBtn: 'ថត / ជ្រើសរូបថត', fNote: 'កំណត់ចំណាំ',
+      saveNew: 'ចុះឈ្មោះ', saveEdit: 'រក្សាទុក', needName: 'សូមបញ្ចូលឈ្មោះទំនិញ',
+      savedNew: 'បានចុះឈ្មោះ', savedEdit: 'បានរក្សាទុក', saving: 'កំពុងរក្សាទុក…',
+      dupBarcode: 'បាកូដនេះបានចុះឈ្មោះរួចហើយ', dupBarcodeEdit: 'បាកូដនេះបានចុះឈ្មោះរួចហើយ។ បើកទំនិញនោះ?',
+      notRegistered: 'បាកូដ {code} មិនទាន់ចុះឈ្មោះ។ ចុះឈ្មោះឥឡូវនេះ?',
+      statsTitle: '📊 វិភាគ', monthly: 'ប្រចាំខែ', yearly: 'ប្រចាំឆ្នាំ',
+      kpiIn: 'ចំនួនដងចូល', kpiOut: 'ចំនួនដងចេញ', kpiLow: 'ជិតអស់',
+      timelineMonthly: 'ចូល/ចេញ ប្រចាំខែ (១២ខែ)', timelineYearly: 'ចូល/ចេញ ប្រចាំឆ្នាំ',
+      categoryShare: 'ចេញតាមក្រុម', ranking: 'ទំនិញប្រើញឹកញាប់ (១២ខែ)',
+      noData: 'គ្មានទិន្នន័យ', countUnit: 'ដង',
+      logNote: 'បង្ហាញកំណត់ត្រាថ្មីៗ ២០០។ CSV រក្សាទុកទាំងអស់។', staffLabel: 'ដោយ',
+      nameTitle: '👤 ឈ្មោះរបស់អ្នក', nameNote: 'ឈ្មោះនេះនឹងកត់ត្រាទុក។ ចងចាំក្នុងទូរស័ព្ទនេះ។',
+      nameNone: 'ជ្រើសឈ្មោះ', needName2: 'សូមជ្រើសរើសឈ្មោះរបស់អ្នកជាមុនសិន', me: 'ខ្ញុំ',
+      scanTitle: '📷 អានបាកូដ', scanStarting: 'កំពុងបើកកាមេរ៉ា…',
+      scanReady: 'ដាក់បាកូដក្នុងស៊ុម', scanCamError: 'មិនអាចប្រើកាមេរ៉ាបាន។ ប្រើ "អានពីរូបថត" ឬវាយលេខ។',
+      scanFromPhoto: 'អានពីរូបថត', scanFail: 'អានបាកូដមិនបាន។ សូមថតម្តងទៀត។',
+      manual: 'វាយលេខ', ok: 'OK',
+      loading: 'កំពុងផ្ទុក…', error: 'មានបញ្ហា', loadError: 'ផ្ទុកមិនបាន។ សូមពិនិត្យអ៊ីនធឺណិត។',
+    },
+  };
+
+  let uiLang = 'ja';
+  function t(key, vars) {
+    let s = (I18N[uiLang] && I18N[uiLang][key]) ?? I18N.ja[key] ?? key;
+    if (vars && typeof s === 'string') Object.keys(vars).forEach(k => { s = s.replaceAll(`{${k}}`, vars[k]); });
+    return s;
+  }
+  function typeLabel(type) { return (t('typeLabel') || {})[type] || type; }
+
+  const SIGN_LANG_CATEGORY = { ja: '日本人', id: 'インドネシア', km: 'カンボジア' };
+  const SIGN_CATEGORY_FLAGS = { '日本人': '🇯🇵', 'インドネシア': '🇮🇩', 'カンボジア': '🇰🇭', 'ベトナム': '🇻🇳' };
+  const UNIT_OPTIONS = ['本', '袋', '箱', '缶', '個', 'kg', 'L'];
+
+  let profile = null;
+  let isAdmin = false;
+  let items = [];
+  let logRows = [];
+  let signStaff = null;       // [{ id, name, category }]
+  let nameTab = '';
+  let staffName = localStorage.getItem('nippoStaffName') || ''; // 作業日報と共通
+  let selectedCategory = 'ALL';
+  let pickCategory = 'ALL';
+  let lowOnly = false;
+  let opType = '入庫';
+  let opItemId = null;
+  let editingId = null;       // null＝新規登録
+  let photoBlob = null;       // 新しく撮った写真（縮小済み）
+  let photoUrl = '';          // 保存済みの写真URL（修正時）
+  let pendingAfterName = null; // 名前を選んだあとに続ける操作
+  let statsPeriod = 'monthly';
+  let statsRows = null;
+  let chartTimeline = null;
+  let chartCategory = null;
+  let scanner = null;
+  let scanTarget = 'op';
+
+  // ── 起動 ───────────────────────────────────────────
+  (async function init() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session) {
+      // QRコードから来たスマホは、メニュー（staff.html）で自動ログインしてから入る
+      window.location.href = localStorage.getItem('staffQrKey') ? 'staff.html' : 'login.html';
+      return;
+    }
+    profile = await getMyProfile();
+    if (!profile) { window.location.href = 'login.html'; return; }
+    if (profile.role !== 'admin' && profile.role !== 'staff') { window.location.href = roleHomePage(profile.role); return; }
+    isAdmin = profile.role === 'admin';
+    uiLang = isAdmin ? 'ja' : (I18N[localStorage.getItem('staffLang')] ? localStorage.getItem('staffLang') : 'ja');
+
+    const back = document.getElementById('backBtn');
+    back.href = isAdmin ? 'admin.html' : 'staff.html';
+    back.textContent = isAdmin ? t('backAdmin') : t('back');
+    document.getElementById('adminTools').classList.toggle('hidden', !isAdmin);
+    applyI18n();
+    renderUnitChips();
+    renderStaffBadge();
+    resetItemForm();
+
+    const hash = window.location.hash.replace('#', '');
+    await loadItems();
+    if (['op', 'item', 'stats', 'log'].includes(hash)) showView(hash);
+
+    loadSignStaff();
+    window.addEventListener('hashchange', () => {
+      const v = window.location.hash.replace('#', '') || 'list';
+      if (v !== currentView) showView(v, true);
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadItems(); });
+    document.addEventListener('click', e => {
+      const box = document.getElementById('opSuggest');
+      if (!box.contains(e.target) && e.target.id !== 'opSearch') box.classList.add('hidden');
+    });
+  })();
+
+  function applyI18n() {
+    document.getElementById('pageTitle').textContent = t('title');
+    document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+    document.getElementById('searchInput').placeholder = t('search');
+    document.getElementById('opSearch').placeholder = t('itemSearch');
+    document.getElementById('pickSearch').placeholder = t('itemSearch');
+    document.getElementById('logSearch').placeholder = t('search');
+    document.getElementById('manualBarcode').placeholder = t('manual');
+    setOpType(opType);
+  }
+
+  // ── 共通 ───────────────────────────────────────────
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtQty(n) {
+    const v = Number(n);
+    if (!isFinite(v)) return '0';
+    return String(Math.round(v * 100) / 100);
+  }
+  function fmtDateTime(iso) {
+    const d = new Date(iso);
+    const p = x => String(x).padStart(2, '0');
+    return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function isLow(it) { return Number(it.quantity) <= Number(it.min_qty); }
+  function catOf(it) { return (it.category || '').trim() || t('uncategorized'); }
+  function thumbHtml(url, cls = '') {
+    return url
+      ? `<img class="thumb ${cls}" src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;thumb ${cls}&quot;>🧴</div>'">`
+      : `<div class="thumb ${cls}">🧴</div>`;
+  }
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+  function showLoading(msg) {
+    document.getElementById('loadingText').textContent = msg || t('loading');
+    document.getElementById('loadingMask').classList.add('open');
+  }
+  function hideLoading() { document.getElementById('loadingMask').classList.remove('open'); }
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function errMessage(err) {
+    const m = (err && (err.message || err.error_description)) || String(err);
+    if (m.includes('not_enough_stock')) return t('notEnoughShort');
+    if (m.includes('staff_required')) return t('needName2');
+    if (m.includes('name_required')) return t('needName');
+    if (m.includes('bad_quantity')) return t('needQty');
+    if (m.includes('zaiko_items_barcode_key') || (err && err.code === '23505')) return t('dupBarcode');
+    return t('error') + '：' + m;
+  }
+
+  // ── 画面の切り替え ─────────────────────────────────
+  let currentView = 'list';
+  function showView(view, fromHash = false) {
+    currentView = view;
+    document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === `view-${view}`));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    if (!fromHash) {
+      const url = window.location.pathname + window.location.search + (view === 'list' ? '' : `#${view}`);
+      history.replaceState(null, '', url);
+    }
+    window.scrollTo(0, 0);
+    if (view === 'op') renderOpSelected();
+    if (view === 'stats') loadStats();
+    if (view === 'log') loadLog();
+  }
+
+  // ── 名前（作業日報と同じ社員リスト） ───────────────
+  async function loadSignStaff() {
+    const { data, error } = await supabaseClient.rpc('staff_sign_names');
+    if (error) { console.error(error); signStaff = []; }
+    else signStaff = data ?? [];
+    renderNamePicker();
+  }
+
+  function renderStaffBadge() {
+    const el = document.getElementById('staffBadge');
+    el.textContent = staffName ? `👤 ${staffName}` : `👤 ${t('nameNone')}`;
+    el.classList.toggle('empty', !staffName);
+  }
+
+  function openNameModal(after) {
+    pendingAfterName = typeof after === 'function' ? after : null;
+    renderNamePicker();
+    openModal('nameModal');
+  }
+
+  function renderNamePicker() {
+    const el = document.getElementById('namePicker');
+    if (!signStaff) { el.innerHTML = `<p class="note">${t('loading')}</p>`; return; }
+    const list = [...signStaff];
+    // 管理者は自分のアカウント名でも記録できる
+    if (isAdmin && profile?.name && !list.some(s => s.name === profile.name)) {
+      list.unshift({ id: profile.id, name: profile.name, category: t('me') });
+    }
+    const preferred = isAdmin ? t('me') : SIGN_LANG_CATEGORY[uiLang];
+    const cats = [...new Set(list.map(s => s.category || 'その他'))]
+      .sort((a, b) => (b === preferred) - (a === preferred));
+    if (!cats.includes(nameTab)) {
+      const sel = list.find(s => s.name === staffName);
+      nameTab = sel ? (sel.category || 'その他') : cats[0];
+    }
+    const tabs = cats.length > 1
+      ? `<div class="sign-tabs">${cats.map(c => `<button type="button" class="sign-tab ${c === nameTab ? 'active' : ''}" data-cat="${escapeHtml(c)}">${SIGN_CATEGORY_FLAGS[c] ?? (c === t('me') ? '🧑‍💼' : '🌏')} ${escapeHtml(c)}</button>`).join('')}</div>`
+      : '';
+    const names = list.filter(s => (s.category || 'その他') === nameTab);
+    el.innerHTML = tabs + `<div class="sign-names">${names.map(s =>
+      `<button type="button" class="sign-name-btn ${s.name === staffName ? 'selected' : ''}" data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}">${escapeHtml(s.name)}</button>`).join('')}</div>`;
+    el.querySelectorAll('.sign-tab').forEach(b => b.onclick = () => { nameTab = b.dataset.cat; renderNamePicker(); });
+    el.querySelectorAll('.sign-name-btn').forEach(b => b.onclick = () => {
+      staffName = b.dataset.name;
+      localStorage.setItem('nippoStaffName', staffName);
+      if (b.dataset.id !== profile.id) localStorage.setItem('nippoStaffId', b.dataset.id);
+      renderStaffBadge();
+      closeModal('nameModal');
+      const next = pendingAfterName;
+      pendingAfterName = null;
+      if (next) next();
+    });
+  }
+
+  function requireName(next) {
+    if (staffName) return true;
+    alert(t('needName2'));
+    openNameModal(next);
+    return false;
+  }
+
+  // ── 品目の読み込み・一覧 ───────────────────────────
+  async function loadItems() {
+    const { data, error } = await supabaseClient
+      .from('zaiko_items')
+      .select('*')
+      .order('category')
+      .order('name');
+    if (error) {
+      console.error(error);
+      document.getElementById('itemList').innerHTML = `<div class="empty">${t('loadError')}<br><small>${escapeHtml(error.message)}</small></div>`;
+      return;
+    }
+    items = data ?? [];
+    renderCategoryChips();
+    renderCategorySuggest();
+    renderList();
+    renderOpSelected();
+  }
+
+  async function reloadAll() {
+    showLoading();
+    await loadItems();
+    hideLoading();
+  }
+
+  function categories() {
+    return [...new Set(items.map(catOf))].sort((a, b) => a.localeCompare(b, 'ja'));
+  }
+
+  function renderCategoryChips() {
+    const cats = categories();
+    if (selectedCategory !== 'ALL' && !cats.includes(selectedCategory)) selectedCategory = 'ALL';
+    const el = document.getElementById('categoryChips');
+    el.innerHTML = `<button type="button" class="chip ${selectedCategory === 'ALL' ? 'active' : ''}" data-cat="ALL">${t('all')} (${items.length})</button>`
+      + cats.map(c => `<button type="button" class="chip ${selectedCategory === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)} (${items.filter(i => catOf(i) === c).length})</button>`).join('');
+    el.querySelectorAll('.chip').forEach(b => b.onclick = () => { selectedCategory = b.dataset.cat; renderCategoryChips(); renderList(); });
+  }
+
+  function matches(it, q) {
+    if (!q) return true;
+    return [it.name, it.barcode, it.category, it.note].some(v => (v || '').toLowerCase().includes(q));
+  }
+
+  function toggleLowOnly() { lowOnly = !lowOnly; renderList(); }
+
+  function renderList() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const lowItems = items.filter(isLow);
+    document.getElementById('lowAlert').classList.toggle('hidden', lowItems.length === 0 && !lowOnly);
+    document.getElementById('lowAlertText').textContent = t('lowAlert', { n: lowItems.length });
+    document.getElementById('lowAlertBtn').textContent = lowOnly ? t('lowHide') : t('lowShow');
+
+    let list = items.filter(it => matches(it, q));
+    if (lowOnly) list = list.filter(isLow);
+    if (selectedCategory !== 'ALL') list = list.filter(it => catOf(it) === selectedCategory);
+
+    const el = document.getElementById('itemList');
+    if (!items.length) { el.innerHTML = `<div class="empty">${t('noItems')}</div>`; return; }
+    if (!list.length) { el.innerHTML = `<div class="empty">${t('noMatch')}</div>`; return; }
+
+    const groups = {};
+    list.forEach(it => { (groups[catOf(it)] ||= []).push(it); });
+    el.innerHTML = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ja')).map(cat => `
+      <div class="group-head"><span>● ${escapeHtml(cat)} <small>${groups[cat].length}${t('items')}</small></span></div>
+      ${groups[cat].map(it => `
+        <div class="item-card ${isLow(it) ? 'low' : ''}" onclick="goOperation('${it.id}')">
+          ${thumbHtml(it.image_url)}
+          <div class="item-main">
+            <div class="item-name">${escapeHtml(it.name)}</div>
+            <div class="item-sub">${it.barcode ? '║ ' + escapeHtml(it.barcode) + '　' : ''}${t('updated')}: ${fmtDateTime(it.updated_at)}${it.updated_by ? '（' + escapeHtml(it.updated_by) + '）' : ''}</div>
+            ${it.note ? `<div class="item-sub">📝 ${escapeHtml(it.note)}</div>` : ''}
+          </div>
+          <div class="item-qty">
+            <b>${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small>
+            ${isLow(it) ? `<span class="low-tag">${t('lowTag')}</span>` : ''}
+          </div>
+          <button type="button" class="edit-btn" onclick="event.stopPropagation(); editItem('${it.id}')">✏️</button>
+        </div>`).join('')}
+    `).join('');
+  }
+
+  // ── 入出庫 ─────────────────────────────────────────
+  function goOperation(id) {
+    opItemId = id;
+    document.getElementById('opQty').value = opType === '棚卸' ? fmtQty(items.find(i => i.id === id)?.quantity ?? 0) : 1;
+    showView('op');
+  }
+
+  function setOpType(type) {
+    opType = type;
+    document.querySelectorAll('.op-type').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+    document.getElementById('opHint').textContent = t(type === '入庫' ? 'opHintIn' : type === '出庫' ? 'opHintOut' : 'opHintSet');
+    document.getElementById('opQtyLabel').textContent = t(type === '棚卸' ? 'qtyLabelSet' : 'qtyLabel');
+    document.getElementById('opSubmit').textContent = t(type === '入庫' ? 'submitIn' : type === '出庫' ? 'submitOut' : 'submitSet');
+    const item = items.find(i => i.id === opItemId);
+    if (type === '棚卸' && item) document.getElementById('opQty').value = fmtQty(item.quantity);
+    else if (type !== '棚卸' && Number(document.getElementById('opQty').value) <= 0) document.getElementById('opQty').value = 1;
+    renderAfterPreview();
+  }
+
+  function renderSuggest() {
+    const q = document.getElementById('opSearch').value.trim().toLowerCase();
+    const box = document.getElementById('opSuggest');
+    if (!q) { box.classList.add('hidden'); return; }
+    const list = items.filter(it => matches(it, q)).slice(0, 10);
+    if (!list.length) { box.innerHTML = `<div class="suggest-item muted">${t('noMatch')}</div>`; box.classList.remove('hidden'); return; }
+    box.innerHTML = list.map(it => `
+      <div class="suggest-item" onclick="selectOpItem('${it.id}')">
+        ${thumbHtml(it.image_url, 'sm')}
+        <div class="item-main"><div class="item-name" style="font-size:14px">${escapeHtml(it.name)}</div><div class="item-sub">${escapeHtml(catOf(it))}${it.barcode ? '｜' + escapeHtml(it.barcode) : ''}</div></div>
+        <div class="item-qty"><b style="font-size:16px">${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
+      </div>`).join('');
+    box.classList.remove('hidden');
+  }
+
+  function selectOpItem(id) {
+    opItemId = id;
+    document.getElementById('opSearch').value = '';
+    document.getElementById('opSuggest').classList.add('hidden');
+    closeModal('pickModal');
+    if (opType === '棚卸') document.getElementById('opQty').value = fmtQty(items.find(i => i.id === id)?.quantity ?? 0);
+    renderOpSelected();
+  }
+
+  function renderOpSelected() {
+    const it = items.find(i => i.id === opItemId);
+    const el = document.getElementById('opSelected');
+    document.getElementById('opUnit').textContent = it ? it.unit : '';
+    if (!it) { el.innerHTML = ''; renderAfterPreview(); return; }
+    el.innerHTML = `
+      <div class="selected-item">
+        ${thumbHtml(it.image_url)}
+        <div class="item-main">
+          <div class="item-sub">${escapeHtml(catOf(it))}${it.barcode ? '｜' + escapeHtml(it.barcode) : ''}</div>
+          <div class="item-name">${escapeHtml(it.name)}</div>
+        </div>
+        <div class="item-qty"><span class="muted">${t('stockNow')}</span><br><b>${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
+      </div>`;
+    renderAfterPreview();
+  }
+
+  function stepQty(d) {
+    const el = document.getElementById('opQty');
+    const min = opType === '棚卸' ? 0 : 1;
+    el.value = fmtQty(Math.max(min, (Number(el.value) || 0) + d));
+    renderAfterPreview();
+  }
+
+  function calcAfter(it, qty) {
+    if (opType === '入庫') return Number(it.quantity) + qty;
+    if (opType === '出庫') return Number(it.quantity) - qty;
+    return qty;
+  }
+
+  function renderAfterPreview() {
+    const el = document.getElementById('afterPreview');
+    const it = items.find(i => i.id === opItemId);
+    const qty = Number(document.getElementById('opQty').value);
+    if (!it || !isFinite(qty) || document.getElementById('opQty').value === '') { el.textContent = ''; return; }
+    const after = calcAfter(it, qty);
+    el.classList.toggle('ng', after < 0);
+    el.textContent = after < 0
+      ? t('notEnough', { n: fmtQty(it.quantity) + it.unit })
+      : `${fmtQty(it.quantity)}${it.unit} ${t('afterQty', { n: fmtQty(after) + it.unit })}`;
+  }
+
+  async function submitOperation() {
+    const it = items.find(i => i.id === opItemId);
+    if (!it) { alert(t('needItem')); return; }
+    const raw = document.getElementById('opQty').value;
+    const qty = Number(raw);
+    if (raw === '' || !isFinite(qty) || qty < 0 || (opType !== '棚卸' && qty === 0)) { alert(t('needQty')); return; }
+    if (calcAfter(it, qty) < 0) { alert(t('notEnough', { n: fmtQty(it.quantity) + it.unit })); return; }
+    if (!requireName(submitOperation)) return;
+
+    const btn = document.getElementById('opSubmit');
+    btn.disabled = true;
+    showLoading(t('saving'));
+    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation', {
+      p_item_id: it.id, p_type: opType, p_qty: qty, p_staff: staffName,
+    });
+    hideLoading();
+    btn.disabled = false;
+    if (error) { console.error(error); alert(errMessage(error)); await loadItems(); return; }
+    showToast(t('doneOp', { name: it.name, type: typeLabel(opType), n: fmtQty(data) + it.unit }));
+    statsRows = null;
+    opItemId = null;
+    document.getElementById('opQty').value = 1;
+    await loadItems();
+    showView('list');
+  }
+
+  // 一覧から選ぶ
+  function openPickModal() {
+    pickCategory = 'ALL';
+    document.getElementById('pickSearch').value = '';
+    renderPickList();
+    openModal('pickModal');
+  }
+
+  function renderPickList() {
+    const cats = categories();
+    const chips = document.getElementById('pickChips');
+    chips.innerHTML = `<button type="button" class="chip ${pickCategory === 'ALL' ? 'active' : ''}" data-cat="ALL">${t('all')}</button>`
+      + cats.map(c => `<button type="button" class="chip ${pickCategory === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+    chips.querySelectorAll('.chip').forEach(b => b.onclick = () => { pickCategory = b.dataset.cat; renderPickList(); });
+
+    const q = document.getElementById('pickSearch').value.trim().toLowerCase();
+    const list = items.filter(it => matches(it, q) && (pickCategory === 'ALL' || catOf(it) === pickCategory));
+    document.getElementById('pickList').innerHTML = list.length
+      ? list.map(it => `
+        <div class="item-card ${isLow(it) ? 'low' : ''}" onclick="selectOpItem('${it.id}')">
+          ${thumbHtml(it.image_url, 'sm')}
+          <div class="item-main"><div class="item-sub">${escapeHtml(catOf(it))}</div><div class="item-name" style="font-size:14px">${escapeHtml(it.name)}</div></div>
+          <div class="item-qty"><b style="font-size:17px">${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
+        </div>`).join('')
+      : `<div class="empty">${t('noMatch')}</div>`;
+  }
+
+  // ── 品目の登録・修正 ───────────────────────────────
+  function renderCategorySuggest() {
+    const cats = [...new Set(items.map(i => (i.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
+    document.getElementById('categoryList').innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">`).join('');
+    const chips = document.getElementById('fCategoryChips');
+    chips.innerHTML = cats.map(c => `<button type="button" class="chip" data-v="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+    chips.querySelectorAll('.chip').forEach(b => b.onclick = () => { document.getElementById('fCategory').value = b.dataset.v; });
+  }
+
+  function renderUnitChips() {
+    const chips = document.getElementById('fUnitChips');
+    chips.innerHTML = UNIT_OPTIONS.map(u => `<button type="button" class="chip" data-v="${u}">${u}</button>`).join('');
+    chips.querySelectorAll('.chip').forEach(b => b.onclick = () => { document.getElementById('fUnit').value = b.dataset.v; });
+  }
+
+  function resetItemForm(barcode = '') {
+    editingId = null;
+    photoBlob = null;
+    photoUrl = '';
+    document.getElementById('fBarcode').value = barcode;
+    document.getElementById('fName').value = '';
+    document.getElementById('fCategory').value = selectedCategory !== 'ALL' && selectedCategory !== t('uncategorized') ? selectedCategory : '';
+    document.getElementById('fQty').value = 0;
+    document.getElementById('fUnit').value = '本';
+    document.getElementById('fMinQty').value = 1;
+    document.getElementById('fNote').value = '';
+    document.getElementById('fPhotoFile').value = '';
+    renderPhotoPreview();
+    document.getElementById('itemFormTitle').textContent = t('newItem');
+    document.getElementById('fQtyLabel').textContent = t('fQtyNew');
+    document.getElementById('itemSubmit').textContent = t('saveNew');
+    document.getElementById('itemCancelBtn').classList.add('hidden');
+    document.getElementById('itemDeleteBtn').classList.add('hidden');
+  }
+
+  function editItem(id) {
+    const it = items.find(i => i.id === id);
+    if (!it) return;
+    resetItemForm();
+    editingId = id;
+    photoUrl = it.image_url || '';
+    document.getElementById('fBarcode').value = it.barcode || '';
+    document.getElementById('fName').value = it.name;
+    document.getElementById('fCategory').value = it.category || '';
+    document.getElementById('fQty').value = fmtQty(it.quantity);
+    document.getElementById('fUnit').value = it.unit;
+    document.getElementById('fMinQty').value = fmtQty(it.min_qty);
+    document.getElementById('fNote').value = it.note || '';
+    renderPhotoPreview();
+    document.getElementById('itemFormTitle').textContent = t('editItem');
+    document.getElementById('fQtyLabel').textContent = t('fQtyEdit');
+    document.getElementById('itemSubmit').textContent = t('saveEdit');
+    document.getElementById('itemCancelBtn').classList.remove('hidden');
+    document.getElementById('itemDeleteBtn').classList.toggle('hidden', !isAdmin);
+    showView('item');
+  }
+
+  function renderPhotoPreview() {
+    const img = document.getElementById('fPhotoPreview');
+    const src = photoBlob ? URL.createObjectURL(photoBlob) : photoUrl;
+    img.classList.toggle('hidden', !src);
+    document.getElementById('fPhotoClear').classList.toggle('hidden', !src);
+    if (src) img.src = src; else img.removeAttribute('src');
+  }
+
+  function clearPhoto() {
+    photoBlob = null;
+    photoUrl = '';
+    document.getElementById('fPhotoFile').value = '';
+    renderPhotoPreview();
+  }
+
+  // 写真は長い辺 640px の JPEG に縮小してから保存する
+  async function onPhotoSelected(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const bmp = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+      const scale = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      photoBlob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.75));
+      renderPhotoPreview();
+    } catch (err) {
+      console.error(err);
+      alert(t('error'));
+    }
+  }
+
+  async function uploadPhoto() {
+    const path = `items/${crypto.randomUUID()}.jpg`;
+    const { error } = await supabaseClient.storage.from('zaiko-images').upload(path, photoBlob, { contentType: 'image/jpeg' });
+    if (error) throw error;
+    return supabaseClient.storage.from('zaiko-images').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function submitItem() {
+    const barcode = document.getElementById('fBarcode').value.trim();
+    const name = document.getElementById('fName').value.trim();
+    const qty = Number(document.getElementById('fQty').value || 0);
+    const minQty = Number(document.getElementById('fMinQty').value || 0);
+    if (!name) { alert(t('needName')); document.getElementById('fName').focus(); return; }
+    if (!isFinite(qty) || qty < 0 || !isFinite(minQty) || minQty < 0) { alert(t('needQty')); return; }
+    const dup = barcode && items.find(i => i.barcode === barcode && i.id !== editingId);
+    if (dup) {
+      if (confirm(t('dupBarcodeEdit'))) editItem(dup.id);
+      return;
+    }
+    if (!requireName(submitItem)) return;
+
+    showLoading(t('saving'));
+    try {
+      let imageUrl = photoUrl;
+      if (photoBlob) imageUrl = await uploadPhoto();
+      const { error } = await supabaseClient.rpc('zaiko_save_item', {
+        p_id: editingId,
+        p_barcode: barcode,
+        p_name: name,
+        p_category: document.getElementById('fCategory').value.trim(),
+        p_unit: document.getElementById('fUnit').value.trim(),
+        p_quantity: qty,
+        p_min_qty: minQty,
+        p_image_url: imageUrl,
+        p_note: document.getElementById('fNote').value.trim(),
+        p_staff: staffName,
+      });
+      if (error) throw error;
+      const wasEdit = !!editingId;
+      hideLoading();
+      showToast(t(wasEdit ? 'savedEdit' : 'savedNew'));
+      statsRows = null;
+      resetItemForm();
+      await loadItems();
+      showView('list');
+    } catch (err) {
+      hideLoading();
+      console.error(err);
+      alert(errMessage(err));
+    }
+  }
+
+  async function deleteItem() {
+    const it = items.find(i => i.id === editingId);
+    if (!it || !isAdmin) return;
+    if (!confirm(`「${it.name}」を削除します。\n（これまでの入出庫の記録は残ります）\nよろしいですか？`)) return;
+    showLoading('削除中…');
+    const { error } = await supabaseClient.from('zaiko_items').delete().eq('id', it.id);
+    hideLoading();
+    if (error) { alert(errMessage(error)); return; }
+    showToast('削除しました');
+    resetItemForm();
+    await loadItems();
+    showView('list');
+  }
+
+  // ── バーコード読み取り（画面内のカメラ） ───────────
+  function scanFormats() {
+    const F = Html5QrcodeSupportedFormats;
+    return [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE];
+  }
+
+  async function openScanner(target) {
+    scanTarget = target;
+    document.getElementById('manualBarcode').value = '';
+    openModal('scanModal');
+    const status = document.getElementById('scanStatus');
+    status.textContent = t('scanStarting');
+    if (typeof Html5Qrcode === 'undefined') { status.textContent = t('scanCamError'); return; }
+    try {
+      scanner = new Html5Qrcode('reader', { formatsToSupport: scanFormats(), experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: (w, h) => { const width = Math.floor(w * 0.85); return { width, height: Math.max(60, Math.floor(width * 0.45)) }; } },
+        text => onScanned(text),
+        () => {}
+      );
+      status.textContent = t('scanReady');
+    } catch (err) {
+      console.error(err);
+      status.textContent = t('scanCamError');
+    }
+  }
+
+  async function stopScanner() {
+    if (!scanner) return;
+    try { if (scanner.isScanning) await scanner.stop(); } catch (_) {}
+    try { scanner.clear(); } catch (_) {}
+    scanner = null;
+  }
+
+  async function closeScanner() {
+    await stopScanner();
+    closeModal('scanModal');
+  }
+
+  async function scanFromFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    await stopScanner();
+    try {
+      const reader = new Html5Qrcode('reader', { formatsToSupport: scanFormats(), verbose: false });
+      const text = await reader.scanFile(file, false);
+      onScanned(text);
+    } catch (err) {
+      alert(t('scanFail'));
+    }
+  }
+
+  function useManualBarcode() {
+    const v = document.getElementById('manualBarcode').value.trim();
+    if (v) onScanned(v);
+  }
+
+  let scanHandled = false;
+  async function onScanned(text) {
+    if (scanHandled) return;
+    scanHandled = true;
+    setTimeout(() => { scanHandled = false; }, 800);
+    beep();
+    await closeScanner();
+    const code = String(text).trim();
+    const found = items.find(i => i.barcode === code);
+
+    if (scanTarget === 'item') {
+      if (found && found.id !== editingId) {
+        if (confirm(t('dupBarcodeEdit'))) editItem(found.id);
+        return;
+      }
+      document.getElementById('fBarcode').value = code;
+      return;
+    }
+    // 在庫一覧・入出庫：登録済みならその品目の入出庫へ。未登録なら登録へ
+    if (found) { goOperation(found.id); return; }
+    if (confirm(t('notRegistered', { code }))) {
+      resetItemForm(code);
+      showView('item');
+      document.getElementById('fName').focus();
+    }
+  }
+
+  function beep() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 1800;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.12);
+    } catch (_) {}
+    if (navigator.vibrate) navigator.vibrate(80);
+  }
+
+  // ── 記録 ───────────────────────────────────────────
+  async function loadLog() {
+    const el = document.getElementById('logList');
+    el.innerHTML = `<div class="empty">${t('loading')}</div>`;
+    const { data, error } = await supabaseClient
+      .from('zaiko_history')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) { el.innerHTML = `<div class="empty">${t('loadError')}</div>`; return; }
+    logRows = data ?? [];
+    renderLog();
+  }
+
+  function renderLog() {
+    const q = document.getElementById('logSearch').value.trim().toLowerCase();
+    const list = logRows.filter(r => !q || [r.item_name, r.barcode, r.category, r.staff_name].some(v => (v || '').toLowerCase().includes(q)));
+    const el = document.getElementById('logList');
+    if (!list.length) { el.innerHTML = `<div class="empty">${t('noData')}</div>`; return; }
+    el.innerHTML = list.map(r => {
+      const ch = Number(r.change_qty);
+      const chText = (ch > 0 ? '+' : '') + fmtQty(ch);
+      return `
+        <div class="log-row">
+          <div style="min-width:0">
+            <div><span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span><span class="log-name">${escapeHtml(r.item_name)}</span></div>
+            <div class="log-meta">${fmtDateTime(r.created_at)}・${t('staffLabel')}: ${escapeHtml(r.staff_name)}</div>
+          </div>
+          <div class="log-qty">${chText}${escapeHtml(r.unit)}<small>→ ${fmtQty(r.after_qty)}${escapeHtml(r.unit)}</small></div>
+        </div>`;
+    }).join('');
+  }
+
+  function downloadCsv(filename, rows) {
+    const csv = rows.map(r => r.map(v => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(',')).join('\r\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  async function fetchAllHistory(filter) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      let q = supabaseClient.from('zaiko_history').select('*').order('created_at', { ascending: true }).range(from, from + 999);
+      if (filter) q = filter(q);
+      const { data, error } = await q;
+      if (error) throw error;
+      all.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    return all;
+  }
+
+  async function downloadHistoryCsv() {
+    showLoading();
+    try {
+      const rows = await fetchAllHistory();
+      downloadCsv(`在庫の記録_${todayStr()}.csv`, [
+        ['日時', '種類', 'グループ', '品目', 'バーコード', '増減', '操作後の在庫', '単位', '担当'],
+        ...rows.map(r => [fmtDateTime(r.created_at), r.op_type, r.category, r.item_name, r.barcode, fmtQty(r.change_qty), fmtQty(r.after_qty), r.unit, r.staff_name]),
+      ]);
+    } catch (err) { alert(errMessage(err)); }
+    hideLoading();
+  }
+
+  function downloadItemsCsv() {
+    downloadCsv(`在庫一覧_${todayStr()}.csv`, [
+      ['グループ', '品目', 'バーコード', '在庫数', '単位', '残りわずかの数', 'メモ', '最終更新', '更新した人'],
+      ...items.map(i => [i.category, i.name, i.barcode, fmtQty(i.quantity), i.unit, fmtQty(i.min_qty), i.note, fmtDateTime(i.updated_at), i.updated_by]),
+    ]);
+  }
+
+  // ── 分析（記録から集計） ───────────────────────────
+  function setStatsPeriod(p) {
+    statsPeriod = p;
+    document.getElementById('periodMonthly').classList.toggle('active', p === 'monthly');
+    document.getElementById('periodYearly').classList.toggle('active', p === 'yearly');
+    renderStats();
+  }
+
+  async function loadStats() {
+    if (!statsRows) {
+      showLoading();
+      try {
+        statsRows = await fetchAllHistory(q => q.in('op_type', ['入庫', '出庫']));
+      } catch (err) {
+        hideLoading();
+        alert(errMessage(err));
+        return;
+      }
+      hideLoading();
+    }
+    renderStats();
+  }
+
+  function renderStats() {
+    if (!statsRows) return;
+    const monthly = statsPeriod === 'monthly';
+    const now = new Date();
+    const since = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    const keyOf = d => monthly ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : String(d.getFullYear());
+
+    // 月別は直近12か月を空の月も含めて並べる。年別は記録のある年すべて
+    const labels = [];
+    if (monthly) {
+      for (let i = 0; i < 12; i++) labels.push(keyOf(new Date(since.getFullYear(), since.getMonth() + i, 1)));
+    } else {
+      const years = statsRows.map(r => new Date(r.created_at).getFullYear());
+      const first = years.length ? Math.min(...years) : now.getFullYear();
+      for (let y = first; y <= now.getFullYear(); y++) labels.push(String(y));
+    }
+    const inCnt = Object.fromEntries(labels.map(l => [l, 0]));
+    const outCnt = Object.fromEntries(labels.map(l => [l, 0]));
+    const catOut = {};
+    const rank = {};
+    statsRows.forEach(r => {
+      const d = new Date(r.created_at);
+      const k = keyOf(d);
+      if (k in inCnt) (r.op_type === '入庫' ? inCnt : outCnt)[k]++;
+      if (r.op_type === '出庫' && d >= since) {
+        const c = (r.category || '').trim() || t('uncategorized');
+        catOut[c] = (catOut[c] || 0) + 1;
+        const rk = `${r.item_name}\u0000${r.unit}`;
+        rank[rk] = (rank[rk] || 0) + Math.abs(Number(r.change_qty));
+      }
+    });
+
+    document.getElementById('kpiIn').textContent = Object.values(inCnt).reduce((a, b) => a + b, 0);
+    document.getElementById('kpiOut').textContent = Object.values(outCnt).reduce((a, b) => a + b, 0);
+    document.getElementById('kpiLow').textContent = items.filter(isLow).length;
+    document.getElementById('timelineTitle').textContent = t(monthly ? 'timelineMonthly' : 'timelineYearly');
+
+    if (typeof Chart !== 'undefined') {
+      if (chartTimeline) chartTimeline.destroy();
+      chartTimeline = new Chart(document.getElementById('chartTimeline'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => monthly ? `${Number(l.slice(5))}月` : `${l}年`),
+          datasets: [
+            { label: typeLabel('入庫'), data: labels.map(l => inCnt[l]), backgroundColor: '#1e88e5', borderRadius: 4 },
+            { label: typeLabel('出庫'), data: labels.map(l => outCnt[l]), backgroundColor: '#fb8c00', borderRadius: 4 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+
+      if (chartCategory) chartCategory.destroy();
+      const catLabels = Object.keys(catOut).sort((a, b) => catOut[b] - catOut[a]);
+      chartCategory = new Chart(document.getElementById('chartCategory'), {
+        type: 'doughnut',
+        data: {
+          labels: catLabels.length ? catLabels : [t('noData')],
+          datasets: [{
+            data: catLabels.length ? catLabels.map(c => catOut[c]) : [1],
+            backgroundColor: catLabels.length ? ['#2e7d32', '#fb8c00', '#1e88e5', '#8e24aa', '#e53935', '#00897b', '#6d4c41', '#757575'] : ['#e0e0e0'],
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } },
+      });
+    }
+
+    const ranking = Object.entries(rank).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    document.getElementById('rankingList').innerHTML = ranking.length
+      ? ranking.map(([k, q], i) => {
+          const [name, unit] = k.split('\u0000');
+          return `<div class="rank-row"><span>${i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '.'} ${escapeHtml(name)}</span><b>${fmtQty(q)}${escapeHtml(unit)}</b></div>`;
+        }).join('')
+      : `<div class="empty">${t('noData')}</div>`;
+  }
+
+  // ── スプレッドシートからの取り込み（管理者） ───────
+  let importRows = [];
+
+  function openImportModal() {
+    document.getElementById('importText').value = '';
+    previewImport();
+    openModal('importModal');
+  }
+
+  function parseTable(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n').filter(l => l.trim() !== '');
+    if (!lines.length) return [];
+    const sep = lines[0].includes('\t') ? '\t' : ',';
+    if (sep === '\t') return lines.map(l => l.split('\t'));
+    // かんたんなCSV（"..." の中のカンマに対応）
+    return lines.map(l => {
+      const out = []; let cur = ''; let q = false;
+      for (let i = 0; i < l.length; i++) {
+        const c = l[i];
+        if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+        else if (c === '"') q = true;
+        else if (c === ',') { out.push(cur); cur = ''; }
+        else cur += c;
+      }
+      out.push(cur);
+      return out;
+    });
+  }
+
+  function previewImport() {
+    const table = parseTable(document.getElementById('importText').value);
+    const prev = document.getElementById('importPreview');
+    const runBtn = document.getElementById('importRunBtn');
+    importRows = [];
+    runBtn.disabled = true;
+    if (table.length < 2) { prev.textContent = table.length ? '見出しの行と、データの行を貼り付けてください。' : ''; return; }
+
+    const head = table[0].map(h => h.trim().toLowerCase());
+    const find = re => head.findIndex(h => re.test(h));
+    const col = {
+      barcode: find(/バーコード|jan|barcode|コード/),
+      name: find(/商品名|品名|品目|名前|なまえ|name/),
+      category: find(/カテゴリ|グループ|分類|種類|category/),
+      quantity: find(/在庫|数量|個数|quantity|qty/),
+      unit: find(/単位|unit/),
+      image: find(/画像|写真|image/),
+    };
+    if (col.name < 0) { prev.innerHTML = '⚠️ 「商品名」の列が見つかりません。見出しの行も一緒にコピーしてください。<br>見出し：' + escapeHtml(table[0].join(' / ')); return; }
+
+    const defUnit = document.getElementById('importUnit').value.trim() || '個';
+    const cell = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
+    importRows = table.slice(1).map(r => ({
+      barcode: cell(r, col.barcode),
+      name: cell(r, col.name),
+      category: cell(r, col.category),
+      quantity: Math.max(0, Number(cell(r, col.quantity).replace(/[^\d.\-]/g, '')) || 0),
+      unit: cell(r, col.unit) || defUnit,
+      image: /^https?:\/\//.test(cell(r, col.image)) ? cell(r, col.image) : '',
+    })).filter(r => r.name);
+
+    const upd = importRows.filter(r => r.barcode ? items.some(i => i.barcode === r.barcode) : items.some(i => !i.barcode && i.name === r.name)).length;
+    const found = Object.entries(col).filter(([, i]) => i >= 0).map(([k, i]) => `${{ barcode: 'バーコード', name: '商品名', category: 'グループ', quantity: '在庫数', unit: '単位', image: '画像' }[k]}＝「${escapeHtml(table[0][i])}」`).join('、');
+    prev.innerHTML = `見つけた列：${found}<br><b>${importRows.length}件</b>（新規 ${importRows.length - upd}件・上書き ${upd}件）`
+      + `<br><span class="muted">例：${importRows.slice(0, 3).map(r => `${escapeHtml(r.name)} ${fmtQty(r.quantity)}${escapeHtml(r.unit)}`).join('／')}</span>`;
+    runBtn.disabled = importRows.length === 0;
+  }
+
+  async function runImport() {
+    if (!importRows.length) return;
+    if (!requireName(runImport)) return;
+    if (!confirm(`${importRows.length}件を取り込みます。よろしいですか？`)) return;
+    let ok = 0;
+    const errors = [];
+    for (let n = 0; n < importRows.length; n++) {
+      const r = importRows[n];
+      showLoading(`取り込み中… ${n + 1} / ${importRows.length}`);
+      const existing = r.barcode ? null : items.find(i => !i.barcode && i.name === r.name);
+      const prevItem = r.barcode ? items.find(i => i.barcode === r.barcode) : existing;
+      const { error } = await supabaseClient.rpc('zaiko_save_item', {
+        p_id: existing ? existing.id : null,
+        p_barcode: r.barcode,
+        p_name: r.name,
+        p_category: r.category,
+        p_unit: r.unit,
+        p_quantity: r.quantity,
+        p_min_qty: prevItem ? Number(prevItem.min_qty) : 1,
+        p_image_url: r.image || prevItem?.image_url || '',
+        p_note: prevItem?.note || '',
+        p_staff: staffName,
+      });
+      if (error) errors.push(`${r.name}：${errMessage(error)}`); else ok++;
+    }
+    hideLoading();
+    closeModal('importModal');
+    statsRows = null;
+    await loadItems();
+    alert(`${ok}件を取り込みました。` + (errors.length ? `\n\n取り込めなかったもの（${errors.length}件）：\n` + errors.slice(0, 10).join('\n') : ''));
+  }
+</script>
+</body>
+</html>

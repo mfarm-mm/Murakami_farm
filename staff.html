@@ -1483,7 +1483,7 @@
       nippoSaveFailed: '保存に失敗しました。もう一度お試しください。',
       nippoLoadFailed: '読み込みに失敗しました。',
       comingSoonBadge: '準備中', comingSoonAlert: 'この日報はまだ準備中です',
-      backToMenu: '← メニュー', homeReport: 'レポート出力',
+      backToMenu: '← メニュー', homeReport: 'レポート出力', homeZaiko: '在庫管理（農薬など）',
       loginInvalidKey: 'QRコードが使えません。現場のQRコードをもう一度読み取ってください。',
       loginNoStaff: '名前が登録されていません。管理者に聞いてください。',
       fieldMapTitle: '作業場所（露地）',
@@ -1555,7 +1555,7 @@
       nippoSaveFailed: 'Gagal menyimpan. Silakan coba lagi.',
       nippoLoadFailed: 'Gagal memuat data.',
       comingSoonBadge: 'Dalam Persiapan', comingSoonAlert: 'Laporan ini masih dalam persiapan.',
-      backToMenu: '← Menu', homeReport: 'Ekspor Laporan',
+      backToMenu: '← Menu', homeReport: 'Ekspor Laporan', homeZaiko: 'Stok (pestisida dll.)',
       loginInvalidKey: 'Kode QR tidak dapat digunakan. Silakan scan ulang kode QR di lokasi kerja.',
       loginNoStaff: 'Belum ada nama yang terdaftar. Silakan tanya admin.',
       fieldMapTitle: 'Lokasi Kerja (Lahan Terbuka)',
@@ -1627,7 +1627,7 @@
       nippoSaveFailed: 'រក្សាទុកមិនជោគជ័យទេ។ សូមព្យាយាមម្ដងទៀត។',
       nippoLoadFailed: 'ផ្ទុកទិន្នន័យមិនជោគជ័យទេ។',
       comingSoonBadge: 'កំពុងរៀបចំ', comingSoonAlert: 'របាយការណ៍នេះកំពុងរៀបចំនៅឡើយ។',
-      backToMenu: '← ម៉ឺនុយ', homeReport: 'នាំចេញរបាយការណ៍',
+      backToMenu: '← ម៉ឺនុយ', homeReport: 'នាំចេញរបាយការណ៍', homeZaiko: 'ស្តុក (ថ្នាំកសិកម្ម ។ល។)',
       loginInvalidKey: 'កូដ QR មិនអាចប្រើបានទេ។ សូមស្កេនកូដ QR នៅកន្លែងធ្វើការម្ដងទៀត។',
       loginNoStaff: 'មិនទាន់មានឈ្មោះបានចុះឈ្មោះទេ។ សូមសួរអ្នកគ្រប់គ្រង។',
       fieldMapTitle: 'ទីតាំងការងារ (ដីវាល)',
@@ -3345,6 +3345,7 @@
     { icon: '🌰', labelKey: 'homeChestnut', ja: '栗日報',       comingSoon: true },
     { icon: '📝', labelKey: 'homeOther',    ja: 'その他の報告', onClick: () => openReportModal() },
     { icon: '📊', labelKey: 'homeReport',   ja: 'レポート出力', onClick: () => { window.location.href = 'onion_reports.html'; } },
+    { icon: '📦', labelKey: 'homeZaiko',    ja: '在庫管理（農薬など）', onClick: () => { window.location.href = 'zaiko.html'; } },
   ];
 
   function renderHomeCards() {
