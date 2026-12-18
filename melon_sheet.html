@@ -781,6 +781,11 @@
       line-height: 1;
     }
     .pos-qty-ctrl span { min-width: 54px; text-align: center; font-weight: 700; }
+    /* 選んだ品物の数量：押すと個数・重さを直接選び直せる（2026-12-18追加） */
+    .pos-qty-ctrl .pos-qty-edit {
+      min-width: 58px; height: auto; padding: 6px 4px; border: 1px dashed #ef6c00; border-radius: 10px;
+      background: #fff8ef; color: #1a3d17; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer;
+    }
     .pos-cart-remove {
       width: 32px; height: 32px; flex-shrink: 0;
       border-radius: 50%; border: 1.5px solid #f2c4c4; background: #fff;
@@ -3822,7 +3827,7 @@
             <div class="pos-cart-name">${escHtml(l.name)}${l.bundles && l.bundles.length ? `<span class="pos-cart-sub">まとめ買い：${escHtml(bundleLabel(l.bundles, l.unit))}</span>` : ''}</div>
             <div class="pos-qty-ctrl">
               <button type="button" onclick="posChangeQty(${i}, -1)">−</button>
-              <span>${posQtyLabel(l)}</span>
+              <button type="button" class="pos-qty-edit" title="押すと数を選び直せます" onclick="posEditLineQty(${i})">${posQtyLabel(l)}</button>
               <button type="button" onclick="posChangeQty(${i}, 1)">＋</button>
             </div>
             <div class="pos-cart-amount">${formatYen(posLineAmount(l))}</div>
@@ -4172,7 +4177,7 @@
           <span class="pos-tile-sub">${item.unit}</span>
         </div>`).join('');
       posShowStep(`${item.name}：${item.isKg ? '重さ' : '個数'}を選ぶ`, `
-        <p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
+        ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="decimal" min="0" step="${item.isKg ? '0.1' : '1'}" placeholder="それ以外は直接入力">
@@ -4194,7 +4199,7 @@
         </div>`;
       }).join('');
       posShowStep(`${item.name}：重さを選ぶ`, `
-        <p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
+        ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="numeric" min="0" step="1" placeholder="それ以外は直接入力（g）">
@@ -4202,6 +4207,13 @@
           <button type="button" onclick="posAddPendingDirect()">${posPick ? '決定' : '追加'}</button>
         </div>`, isFirst);
     });
+  }
+
+  // 選び直すときは、いま入っている数を出す
+  function posCurrentQtyNote(item) {
+    if (!posPick) return '';
+    const line = pos.cart.find(l => l.key === item.key);
+    return line ? `<p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#a84600;">いま：${escHtml(posQtyLabel(line))}　→ 選んだ数に変わります</p>` : '';
   }
 
   function posAddPending(n) {
@@ -4306,6 +4318,15 @@
 
   function posPickQty(gi, si) {
     posStartQty(posPickItem(gi, si));
+  }
+
+  // 「選んだ品物」の数量を押したとき：個数・重さの選択を開き、選んだ数にする（足すのではなく置き換える）
+  function posEditLineQty(index) {
+    const line = pos.cart[index];
+    if (!line) return;
+    posCloseStep();
+    posPick = { editLine: true };
+    posStartQty(line);
   }
 
   function posPickDone() {
