@@ -768,6 +768,11 @@
     }
     .pos-cart-line:last-child { border-bottom: none; }
     .pos-cart-name { flex: 1; font-weight: 700; color: #222; }
+    /* 品名を押すとサイズ・種類を入れ替えられる（2026-12-18追加） */
+    .pos-cart-name.can-swap { cursor: pointer; }
+    .pos-cart-swap { display: inline-block; white-space: nowrap; margin-top: 3px; font-size: 12px; font-weight: 800; color: #ef6c00; border: 1px solid #f5c79a; border-radius: 8px; padding: 1px 7px; background: #fff8ef; }
+    .pos-pick-tile.is-current { border-color: #2e5c28; background: #e8f5e9; }
+    .pos-pick-now { position: absolute; top: -9px; left: -4px; background: #2e5c28; color: #fff; font-size: 12px; font-weight: 800; border-radius: 10px; padding: 2px 8px; }
     .pos-cart-amount { font-weight: 800; color: #1a3d17; min-width: 76px; text-align: right; }
     .pos-qty-ctrl { display: flex; align-items: center; gap: 4px; }
     .pos-qty-ctrl button {
@@ -781,6 +786,11 @@
       line-height: 1;
     }
     .pos-qty-ctrl span { min-width: 54px; text-align: center; font-weight: 700; }
+    /* 選んだ品物の数量：押すと個数・重さを直接選び直せる（2026-12-18追加） */
+    .pos-qty-ctrl .pos-qty-edit {
+      min-width: 58px; height: auto; padding: 6px 4px; border: 1px dashed #ef6c00; border-radius: 10px;
+      background: #fff8ef; color: #1a3d17; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer;
+    }
     .pos-cart-remove {
       width: 32px; height: 32px; flex-shrink: 0;
       border-radius: 50%; border: 1.5px solid #f2c4c4; background: #fff;
@@ -3819,10 +3829,10 @@
     const cartHtml = pos.cart.length
       ? pos.cart.map((l, i) => `
           <div class="pos-cart-line">
-            <div class="pos-cart-name">${escHtml(l.name)}${l.bundles && l.bundles.length ? `<span class="pos-cart-sub">まとめ買い：${escHtml(bundleLabel(l.bundles, l.unit))}</span>` : ''}</div>
+            <div class="pos-cart-name ${posFindSku(l.key) ? 'can-swap' : ''}" ${posFindSku(l.key) ? `onclick="posSwapLine(${i})"` : ''}>${escHtml(l.name)}${l.bundles && l.bundles.length ? `<span class="pos-cart-sub">まとめ買い：${escHtml(bundleLabel(l.bundles, l.unit))}</span>` : ''}${posFindSku(l.key) ? '<br><span class="pos-cart-swap">⇄ 変更</span>' : ''}</div>
             <div class="pos-qty-ctrl">
               <button type="button" onclick="posChangeQty(${i}, -1)">−</button>
-              <span>${posQtyLabel(l)}</span>
+              <button type="button" class="pos-qty-edit" title="押すと数を選び直せます" onclick="posEditLineQty(${i})">${posQtyLabel(l)}</button>
               <button type="button" onclick="posChangeQty(${i}, 1)">＋</button>
             </div>
             <div class="pos-cart-amount">${formatYen(posLineAmount(l))}</div>
@@ -4172,7 +4182,7 @@
           <span class="pos-tile-sub">${item.unit}</span>
         </div>`).join('');
       posShowStep(`${item.name}：${item.isKg ? '重さ' : '個数'}を選ぶ`, `
-        <p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
+        ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="decimal" min="0" step="${item.isKg ? '0.1' : '1'}" placeholder="それ以外は直接入力">
@@ -4194,7 +4204,7 @@
         </div>`;
       }).join('');
       posShowStep(`${item.name}：重さを選ぶ`, `
-        <p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
+        ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="numeric" min="0" step="1" placeholder="それ以外は直接入力（g）">
@@ -4202,6 +4212,13 @@
           <button type="button" onclick="posAddPendingDirect()">${posPick ? '決定' : '追加'}</button>
         </div>`, isFirst);
     });
+  }
+
+  // 選び直すときは、いま入っている数を出す
+  function posCurrentQtyNote(item) {
+    if (!posPick) return '';
+    const line = pos.cart.find(l => l.key === item.key);
+    return line ? `<p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#a84600;">いま：${escHtml(posQtyLabel(line))}　→ 選んだ数に変わります</p>` : '';
   }
 
   function posAddPending(n) {
@@ -4306,6 +4323,86 @@
 
   function posPickQty(gi, si) {
     posStartQty(posPickItem(gi, si));
+  }
+
+  // 「選んだ品物」の数量を押したとき：個数・重さの選択を開き、選んだ数にする（足すのではなく置き換える）
+  function posEditLineQty(index) {
+    const line = pos.cart[index];
+    if (!line) return;
+    posCloseStep();
+    posPick = { editLine: true };
+    posStartQty(line);
+  }
+
+  // ── 選んだ品物の入れ替え（2026-12-18追加） ──
+  // 品物のキーから、どの区分・種類・サイズかを探す（箱・従来の玉ねぎ(kg)などは対象外で null）
+  function posFindSku(key) {
+    for (const catKey of ['melon', 'suika', 'veggie']) {
+      const groups = mergedGroups(catKey, pos.date);
+      for (let gi = 0; gi < groups.length; gi++) {
+        const si = groups[gi].skus.findIndex(sku => (sku.type === 'custom' ? `custom:${sku.ci.id}` : sku.it.qtyKey) === key);
+        if (si !== -1) return { catKey, groups, gi, si };
+      }
+    }
+    return null;
+  }
+
+  // 品名を押したとき：同じ区分（メロン・スイカは全種類、野菜は同じ品名）のサイズを並べ、押したものに入れ替える。数はそのまま
+  function posSwapLine(index) {
+    const line = pos.cart[index];
+    const found = line && posFindSku(line.key);
+    if (!found) return;
+    posCloseStep();
+    posCurrentGroups = found.groups;
+    const groupIdx = found.catKey === 'veggie' ? [found.gi] : found.groups.map((g, gi) => gi);
+    posPick = { swapIndex: index, catKey: found.catKey, groups: groupIdx.map(gi => ({ gi, label: found.groups[gi].label })) };
+    posPushStep(isFirst => posShowStep(`入れ替え：${line.name}`, posSwapSheetHtml(), isFirst));
+  }
+
+  function posSwapSheetHtml() {
+    const line = pos.cart[posPick.swapIndex];
+    const body = posPick.groups.map(({ gi }) => {
+      const g = posCurrentGroups[gi];
+      const tiles = g.skus.map((sku, si) => {
+        const item = posItemFromSku(posPick.catKey, g.label, sku);
+        const current = item.key === line.key;
+        const label = posSkuTileLabel(sku) || g.label;
+        return `
+        <div class="pos-tile pos-pick-tile ${current ? 'is-current' : ''}" onclick="posSwapTo(${gi}, ${si})">
+          ${current ? '<span class="pos-pick-now">いま</span>' : ''}
+          <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
+          <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
+        </div>`;
+      }).join('');
+      const head = posPick.groups.length > 1 ? `<div class="pos-pick-group">${escHtml(posGroupDisplay(posPick.catKey, g.label))}</div>` : '';
+      return head + `<div class="pos-tile-grid pos-pick-grid">${tiles}</div>`;
+    }).join('');
+    return `<p class="pos-pick-hint">入れ替える品物を押してください（数は ${escHtml(posQtyLabel(line))} のまま）</p>${body}`;
+  }
+
+  function posSwapTo(gi, si) {
+    const index = posPick.swapIndex;
+    const line = pos.cart[index];
+    const item = posPickItem(gi, si);
+    if (item.key === line.key) { posCloseStep(); return; }
+    const sameKind = posPickIsWeight(item) === posPickIsWeight(line);
+    const other = pos.cart.findIndex(l => l.key === item.key);
+    if (other !== -1 && sameKind) {
+      // すでに同じ品物が入っていれば、そちらにまとめる
+      pos.cart[other].qty = Math.round((pos.cart[other].qty + line.qty) * 1000) / 1000;
+      pos.cart.splice(index, 1);
+    } else if (other !== -1) {
+      pos.cart.splice(index, 1);
+    } else {
+      pos.cart[index] = { ...item, qty: sameKind ? line.qty : 1 };
+    }
+    posCloseStep();
+    renderPos();
+    // 個数で売る品物と重さで売る品物を入れ替えたときは、数（重さ）を選び直してもらう
+    if (!sameKind) {
+      posPick = { editLine: true };
+      posStartQty(pos.cart.find(l => l.key === item.key));
+    }
   }
 
   function posPickDone() {
