@@ -4765,8 +4765,6 @@
     { key: 'box',   label: '箱',       icon: '📦' },
     { key: 'tax',   label: '消費税率', icon: '💰' },
   ];
-  const SET_UNIT_CHOICES = ['玉', '本', '個', '袋', 'パック', 'セット', '箱', 'kg', '100g'];
-  const SET_SIZE_SUGGESTIONS = ['規格外', 'S', 'M', 'L', '2L', '小玉', '大玉', '1袋'];
 
   let setStack = [];  // 「戻る」用：描画関数の履歴
   let setDraft = null; // 入力中の内容
@@ -5052,6 +5050,7 @@
         <div class="set-confirm-name">${isNew ? `${CUSTOM_CATEGORIES.find(c => c.key === setDraft.cat).icon} ` : ''}${escHtml(t.name)}</div>
         <div class="set-confirm-price">${oldLabel ? `<s>${oldLabel}</s> → ` : ''}${fmt(setDraft.value)}${t.isRate || !t.unit ? '' : `<span style="font-size:16px;"> / ${escHtml(perUnitLabel(t.unit))}</span>`}</div>
         ${b ? `<div class="set-confirm-sub">まとめ買い：${escHtml(b)}</div>` : ''}
+        ${isNew ? setHowItSellsHtml(t.unit) : ''}
         <div class="set-confirm-sub"><b>${fullDateJa(setDraft.date)}</b> から${isNew ? '販売' : '適用'}</div>
       </div>
       <p class="pos-step-note">※ すでに表に登録済みの行の金額は変わりません。${isNew ? '販売開始日以降、店頭会計と表の入力画面に出るようになります。' : '適用日以降に登録・会計する分から新しい価格になります（適用日より後に予定していた価格も、この価格に置き換わります）。'}</p>
@@ -5128,55 +5127,119 @@
 
   function setPickAddGroup(i) {
     setDraft.groupLabel = setDraft.groupLabels[i];
-    setPush(setAddSize);
+    setPush(setAddSellWay);
   }
 
   function setUseNewGroup() {
     const v = document.getElementById('setNewGroup').value.trim();
     if (!v) { alert('品名を入力してください'); return; }
     setDraft.groupLabel = v;
+    setPush(setAddSellWay);
+  }
+
+  // ── 商品の追加：品名 → 売り方 → 単位 → サイズ名・中身の目安 → 価格 → 確認（2026-12-20 作り直し） ──
+  // 以前は「単位」の欄に規格（100gなど）を入れる人がいて、量り売りと区別がつかなくなっていたため、
+  // 最初に「1つずついくら」か「量り売り」かを選び、中身の量は値段と関係のないメモとして別に入れる
+  const SET_COUNT_UNITS = ['玉', '本', '個', '袋', 'パック', '束', 'セット', '箱'];
+  const SET_WEIGHT_UNITS = [
+    { unit: '100g', label: '100gあたり', sub: '例：100g 200円' },
+    { unit: 'kg',   label: '1kgあたり',  sub: '例：1kg 300円' },
+  ];
+
+  function setAddSellWay() {
+    setShow(`${setDraft.groupLabel}：どうやって売りますか？`, `
+      <div class="set-menu">
+        <button type="button" class="set-menu-btn" onclick="setPickSellWay('count')">
+          <span class="set-menu-icon">🛍️</span>
+          <span><b>1つずつ、いくらで売る</b><small>1袋・1本・1玉・1パックなど。重さが多少ちがっても値段は同じ（ほとんどの品物はこちら）</small></span>
+        </button>
+        <button type="button" class="set-menu-btn" onclick="setPickSellWay('weight')">
+          <span class="set-menu-icon">⚖️</span>
+          <span><b>量って、重さで売る</b><small>お客様ごとに量って「100gいくら」「1kgいくら」で計算する</small></span>
+        </button>
+      </div>`);
+  }
+
+  function setPickSellWay(way) {
+    setDraft.sellWay = way;
+    setPush(setAddUnit);
+  }
+
+  function setAddUnit() {
+    if (setDraft.sellWay === 'weight') {
+      setShow(`${setDraft.groupLabel}：何gあたりの値段ですか？`, `
+        ${setTiles(SET_WEIGHT_UNITS.map(u => ({ big: true, label: u.label, sub: u.sub, onclick: `setPickUnit('${u.unit}')` })))}`);
+      return;
+    }
+    setShow(`${setDraft.groupLabel}：何で数えますか？`, `
+      ${setTiles(SET_COUNT_UNITS.map(u => ({ big: true, label: u, sub: `1${u}いくら`, onclick: `setPickUnit('${u}')` })))}
+      <div class="set-field" style="margin-top:18px;">
+        <label>それ以外の数え方</label>
+        <div class="pos-direct-row" style="margin-top:0;">
+          <input type="text" id="setUnitFree" placeholder="例：株" style="text-align:left;">
+          <button type="button" onclick="setPickUnit(document.getElementById('setUnitFree').value.trim())">決定</button>
+        </div>
+        <p class="pos-step-note">※ 「100g」などの重さはここに入れません。中身の量は次の画面の「中身の目安」に入れます</p>
+      </div>`);
+  }
+
+  function setPickUnit(unit) {
+    if (!unit) { alert('単位を入力してください'); return; }
+    if (setDraft.sellWay === 'count' && isMeasuredUnit(unit)) {
+      alert('重さ（g・kg）は数え方には使えません。\n1つずつ売る品物なら「袋」などを選び、量は次の画面の「中身の目安」に入れてください。\n量って売る品物なら、1つ前に戻って「量って、重さで売る」を選んでください。');
+      return;
+    }
+    setDraft.unit = unit;
     setPush(setAddSize);
   }
 
   function setAddSize() {
-    setShow(`${setDraft.groupLabel}：サイズ・規格の名前`, `
+    const isCount = setDraft.sellWay === 'count';
+    setShow(`${setDraft.groupLabel}：サイズ・規格`, `
       <div class="set-field">
-        <label>サイズや規格の名前（なければ空のままでOK）</label>
-        <div class="set-input-row"><input type="text" id="setSizeLabel" placeholder="例：1玉、L、規格外" value="${escHtml(setDraft.sizeLabel || '')}"></div>
+        <label>サイズの名前（なければ空のままでOK）</label>
+        <div class="set-input-row"><input type="text" id="setSizeLabel" placeholder="例：L、規格外、小玉" value="${escHtml(setDraft.sizeName || '')}"></div>
         <div class="set-chip-row">
-          ${SET_SIZE_SUGGESTIONS.map(s => `<button type="button" class="set-small-btn" onclick="document.getElementById('setSizeLabel').value='${s}'">${s}</button>`).join('')}
+          ${['規格外', 'S', 'M', 'L', '2L', '小玉', '大玉'].map(s => `<button type="button" class="set-small-btn" onclick="document.getElementById('setSizeLabel').value='${s}'">${s}</button>`).join('')}
         </div>
       </div>
+      ${isCount ? `
+      <div class="set-field">
+        <label>中身の目安（なければ空のままでOK）</label>
+        <div class="set-input-row"><input type="text" id="setContentNote" placeholder="例：約100g、10玉入り" value="${escHtml(setDraft.contentNote || '')}"></div>
+        <div class="set-chip-row">
+          ${['約100g', '約200g', '約500g', '約1kg', '5本入り', '10玉入り'].map(s => `<button type="button" class="set-small-btn" onclick="document.getElementById('setContentNote').value='${s}'">${s}</button>`).join('')}
+        </div>
+        <p class="pos-step-note">※ 値段には関係しません。会計の画面や表に「パクチー（約100g）」のように出て、規格を忘れないためのメモです</p>
+      </div>` : ''}
       <button type="button" class="set-next-btn" onclick="setAddSizeNext()">次へ →</button>`);
   }
 
   function setAddSizeNext() {
-    const size = document.getElementById('setSizeLabel').value.trim();
+    const sizeName = document.getElementById('setSizeLabel').value.trim();
+    const noteEl = document.getElementById('setContentNote');
+    const note = noteEl ? noteEl.value.trim().replace(/^[（(]|[)）]$/g, '') : '';
+    setDraft.sizeName = sizeName;
+    setDraft.contentNote = note;
+    // 中身の目安は、サイズ名のうしろに（）で付けて保存する（DBの項目は増やさない）
+    // サイズ名がなく目安だけのときは「1袋（約100g）」の形にそろえる
+    const size = note ? `${sizeName || `1${setDraft.unit}`}（${note}）` : sizeName;
     const dup = customItems.find(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel && it.size_label === size);
     if (dup) {
       alert(`「${customItemName(dup)}」はすでに追加されています。価格を変えるときは「価格を変える」から、販売を再開するときは「販売をやめる・再開する」から操作してください。`);
       return;
     }
     setDraft.sizeLabel = size;
-    setPush(setAddUnit);
+    setGoPriceForm({ type: 'new', name: `${setDraft.groupLabel}${size ? ' ' + size : ''}`, unit: setDraft.unit });
   }
 
-  function setAddUnit() {
-    setShow('何で数えますか？（単位）', `
-      ${setTiles(SET_UNIT_CHOICES.map(u => ({ big: true, label: u, sub: isMeasuredUnit(u) ? '量り売り' : '', onclick: `setPickUnit('${u}')` })))}
-      <div class="set-field" style="margin-top:18px;">
-        <label>それ以外の単位</label>
-        <div class="pos-direct-row" style="margin-top:0;">
-          <input type="text" id="setUnitFree" placeholder="例：束" style="text-align:left;">
-          <button type="button" onclick="setPickUnit(document.getElementById('setUnitFree').value.trim())">決定</button>
-        </div>
-      </div>`);
-  }
-
-  function setPickUnit(unit) {
-    if (!unit) { alert('単位を入力してください'); return; }
-    setDraft.unit = unit;
-    setGoPriceForm({ type: 'new', name: `${setDraft.groupLabel}${setDraft.sizeLabel ? ' ' + setDraft.sizeLabel : ''}`, unit });
+  // 確認画面に出す「店頭会計でどう動くか」
+  function setHowItSellsHtml(unit) {
+    const base = gramBase(unit);
+    const how = base !== null ? `量り売り：${base}gいくらで計算。会計では押すたびに${base}g、ちょうどの重さは「重さ」から入力`
+      : isKgUnit(unit) ? '量り売り：1kgいくらで計算。会計では押すたびに1kg、ちょうどの重さは「重さ」から入力'
+      : `1${unit}ずつ売る：会計では押すたびに1${unit}入ります`;
+    return `<div class="set-confirm-sub">${escHtml(how)}</div>`;
   }
 
   async function setCreateItem() {
