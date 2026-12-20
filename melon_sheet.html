@@ -3591,6 +3591,7 @@
   let posTileSettings = {};    // tile_key -> { hidden, icon }（pos_tile_settings。全端末共通）
   let posTileEditMode = false; // 「表示する品物を選ぶ」中
   let posTileSettingsError = ''; // 表示・非表示の設定を読み込めなかったときの理由
+  let posTileSettingsLoaded = 0;  // ページを開いたときに読み込めた設定の件数（原因調査用に「表示する品物を選ぶ」に出す）
 
   async function loadPosTileSettings() {
     const { data, error } = await supabaseClient.from('pos_tile_settings').select('tile_key, hidden, icon');
@@ -3598,6 +3599,7 @@
     posTileSettingsError = error ? (error.message || String(error)) : '';
     if (error) { console.error(error); return; }
     posTileSettings = Object.fromEntries((data || []).map(r => [r.tile_key, { hidden: r.hidden, icon: r.icon }]));
+    posTileSettingsLoaded = (data || []).length;
   }
 
   // 会計に出る商品名（従来の品種だけ。pos_name_settings。全端末共通）
@@ -3641,8 +3643,15 @@
     const current = posTileSettings[key] || { hidden: false, icon: null };
     const next = { ...current, ...fields };
     posTileSettings[key] = next;
-    const { error } = await supabaseClient.from('pos_tile_settings')
-      .upsert({ tile_key: key, hidden: next.hidden, icon: next.icon, updated_at: new Date().toISOString() });
+    const { data, error } = await supabaseClient.from('pos_tile_settings')
+      .upsert({ tile_key: key, hidden: next.hidden, icon: next.icon, updated_at: new Date().toISOString() })
+      .select('tile_key');
+    if (!error && !(data || []).length) {
+      // エラーは出ないが1件も保存されていない（権限で弾かれた）とき
+      posTileSettings[key] = current;
+      alert('設定を保存できませんでした（権限がない可能性があります）。管理者のアカウントで開いているか確認してください');
+      return;
+    }
     if (error) {
       console.error(error);
       posTileSettings[key] = current;
@@ -3880,7 +3889,7 @@
           </div>
         </div>
         ${posTileSettingsError ? `<div class="pos-tile-edit-note" style="background:#fdecea;color:#b71c1c;">品物の表示・非表示の設定を読み込めませんでした（${escHtml(posTileSettingsError)}）。非表示にした品物も表示されています。</div>` : ''}
-        ${posTileEditMode ? '<div class="pos-tile-edit-note">押すと「表示」「非表示」が切り替わります。✏️でアイコンを変えられます。終わったら「✓ 選び終わる」を押してください。</div>' : ''}
+        ${posTileEditMode ? `<div class="pos-tile-edit-note">押すと「表示」「非表示」が切り替わります。✏️でアイコンを変えられます。終わったら「✓ 選び終わる」を押してください。<br><span style="font-size:12px;color:#888;">（このページを開いたときに読み込んだ設定：${posTileSettingsLoaded}件）</span></div>` : ''}
         <div class="pos-cat-grid">
           ${posTiles().map((t, i) => {
             const hidden = !!posTileSettings[t.key]?.hidden;
