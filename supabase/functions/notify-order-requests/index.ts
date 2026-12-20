@@ -10,7 +10,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 const LINE_CHANNEL_ACCESS_TOKEN = Deno.env.get('LINE_CHANNEL_ACCESS_TOKEN')!
 
 const OVERDUE_MINUTES = 60
-const REQUESTS_URL = 'https://kengo0127.github.io/Murakami_farm/melon_requests.html'
+const REQUESTS_URL = 'https://mfarm-mm.github.io/Murakami_farm/melon_requests.html'
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
