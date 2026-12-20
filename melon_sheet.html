@@ -3590,9 +3590,12 @@
   // ── 品物のアイコン（タイル）：メロン・スイカ・野菜の各品名・玉ねぎを並べ、表示/非表示とアイコンを設定できる ──
   let posTileSettings = {};    // tile_key -> { hidden, icon }（pos_tile_settings。全端末共通）
   let posTileEditMode = false; // 「表示する品物を選ぶ」中
+  let posTileSettingsError = ''; // 表示・非表示の設定を読み込めなかったときの理由
 
   async function loadPosTileSettings() {
     const { data, error } = await supabaseClient.from('pos_tile_settings').select('tile_key, hidden, icon');
+    // 読み込めないと、非表示にした品物がすべて表示に戻って見える。原因が分かるように画面に出す（2026-12-20）
+    posTileSettingsError = error ? (error.message || String(error)) : '';
     if (error) { console.error(error); return; }
     posTileSettings = Object.fromEntries((data || []).map(r => [r.tile_key, { hidden: r.hidden, icon: r.icon }]));
   }
@@ -3876,6 +3879,7 @@
             <button type="button" class="pos-tile-edit-link" onclick="posToggleTileEditMode()">${posTileEditMode ? '✓ 選び終わる' : '👁 表示する品物を選ぶ'}</button>
           </div>
         </div>
+        ${posTileSettingsError ? `<div class="pos-tile-edit-note" style="background:#fdecea;color:#b71c1c;">品物の表示・非表示の設定を読み込めませんでした（${escHtml(posTileSettingsError)}）。非表示にした品物も表示されています。</div>` : ''}
         ${posTileEditMode ? '<div class="pos-tile-edit-note">押すと「表示」「非表示」が切り替わります。✏️でアイコンを変えられます。終わったら「✓ 選び終わる」を押してください。</div>' : ''}
         <div class="pos-cat-grid">
           ${posTiles().map((t, i) => {
@@ -4270,6 +4274,7 @@
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
           <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
           <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
+          ${weight ? `<span class="pos-tile-sub" style="color:#a84600;font-weight:800;">1回で${item.gramBase ? `${item.gramBase}g` : '1kg'}</span>` : ''}
           <div class="pos-pick-tools">
             ${qty ? `<button type="button" class="minus" onclick="event.stopPropagation(); posPickMinus(${gi}, ${si})">−</button>` : ''}
             <button type="button" onclick="event.stopPropagation(); posPickQty(${gi}, ${si})">${weight ? '重さ' : '個数'}</button>
@@ -4301,7 +4306,7 @@
 
   function posPickTap(gi, si) {
     const item = posPickItem(gi, si);
-    if (posPickIsWeight(item)) { posStartQty(item); return; }
+    // 重さで売る品物も、押すたびに基準の重さ（100g単位なら100g、kg単位なら1kg）ずつ足す。ちょうどの重さは「重さ」から
     const existing = pos.cart.find(l => l.key === item.key);
     if (existing) existing.qty = Math.round((existing.qty + 1) * 1000) / 1000;
     else pos.cart.push({ ...item, qty: 1 });
@@ -4313,11 +4318,8 @@
     const index = pos.cart.findIndex(l => l.key === item.key);
     if (index === -1) return;
     const line = pos.cart[index];
-    if (posPickIsWeight(item)) pos.cart.splice(index, 1); // 重さの品物は「−」で取り消し
-    else {
-      line.qty = Math.round((line.qty - 1) * 1000) / 1000;
-      if (line.qty <= 0) pos.cart.splice(index, 1);
-    }
+    line.qty = Math.round((line.qty - 1) * 1000) / 1000;
+    if (line.qty <= 0) pos.cart.splice(index, 1);
     posPickRefresh();
   }
 
