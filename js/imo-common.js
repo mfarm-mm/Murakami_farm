@@ -1,0 +1,142 @@
+// イモ日報（imo.html の入力画面 / imo_reports.html の一覧・Excel出力）共通の定義と計算（2026-12-20追加）
+//
+// imo_reports は 1日・イモの種類（kind）ごとに1件。data の形：
+//   {
+//     sign,                                        サイン（社員リストの呼び名）
+//     materials: [{ type, count, kg? }],           使用原料（入れ物×個数。鉄コン・フレコンは重さを直接入力）
+//     timeRows: [{ start, end, people }],          時間と人数
+//     produced: [{ kind, pack, count, kg? }],      出来高。kind＝通常／やり直し、pack＝'case'（15kg入り×ケース）／'half'（半端：重さを直接入力）
+//     todayCondition,                              きょうのようす
+//   }
+
+// イモの種類（カードの並び順）。増やすときはここに足す
+const IMO_KINDS = [
+  { kind: 'じゃがいも', icon: '🥔' },
+  { kind: 'さつまいも', icon: '🍠' },
+  { kind: 'さといも',   icon: '🟤' },
+];
+
+// ── 使用原料の入れ物（玉ねぎ日報と同じ） ──
+// 重さ = 個数 × 1個の重さ（自動）。鉄コン・フレコンは既定重量がないため重さ(kg)を毎回直接入力
+const IMO_PACKAGES = ['DB(20kg)', 'DB(10kg)', 'コンテナ(20kg)', 'ネット(20kg)', 'ネット(10kg)', '鉄コン', 'フレコン'];
+const IMO_MANUAL_WEIGHT_PACKAGES = ['鉄コン', 'フレコン'];
+const IMO_PACKAGE_UNIT_KG = { 'DB(20kg)': 20, 'DB(10kg)': 10, 'コンテナ(20kg)': 20, 'ネット(20kg)': 20, 'ネット(10kg)': 10 };
+
+// ── 出来高 ──
+const IMO_CASE_KG = 15;                     // 1ケースの重さ
+const IMO_PRODUCED_KINDS = ['通常', 'やり直し'];
+
+// 作業効率（使用原料kg / 人時）の目標。まだ決まっていない種類は null（目標なしで数字だけ出す）
+const IMO_EFFICIENCY_TARGETS = { 'じゃがいも': null, 'さつまいも': null, 'さといも': null };
+
+function imoRoundKg(kg) {
+  return Math.round(kg * 10) / 10;
+}
+
+// 入れ物1行の重さ(kg)。分からない場合（鉄コン・フレコンの重さが未入力）は null
+function imoMaterialKg(m) {
+  if (IMO_MANUAL_WEIGHT_PACKAGES.includes(m.type)) {
+    return m.kg === '' || m.kg == null ? null : parseFloat(m.kg);
+  }
+  const unit = IMO_PACKAGE_UNIT_KG[m.type];
+  return unit == null ? null : (parseInt(m.count, 10) || 0) * unit;
+}
+
+// 戻り値：{ kg, missingWeight }
+function calcImoUsedKg(materials) {
+  let kg = 0;
+  let missingWeight = false;
+  (materials ?? []).forEach(m => {
+    const w = imoMaterialKg(m);
+    if (w == null || isNaN(w)) { missingWeight = true; return; }
+    kg += w;
+  });
+  return { kg: imoRoundKg(kg), missingWeight };
+}
+
+// 出来高1行の重さ(kg)
+function imoProducedRowKg(r) {
+  if (r.pack === 'half') return r.kg === '' || r.kg == null ? null : parseFloat(r.kg);
+  return (parseInt(r.count, 10) || 0) * IMO_CASE_KG;
+}
+
+// 戻り値：{ total, usual, redo, usualCases, missingWeight }
+function calcImoProducedKg(produced) {
+  let total = 0, usual = 0, redo = 0, usualCases = 0;
+  let missingWeight = false;
+  (produced ?? []).forEach(r => {
+    const w = imoProducedRowKg(r);
+    if (w == null || isNaN(w)) { missingWeight = true; return; }
+    total += w;
+    if (r.kind === 'やり直し') redo += w;
+    else {
+      usual += w;
+      if (r.pack !== 'half') usualCases += parseInt(r.count, 10) || 0;
+    }
+  });
+  return { total: imoRoundKg(total), usual: imoRoundKg(usual), redo: imoRoundKg(redo), usualCases, missingWeight };
+}
+
+function imoTimeToMinutes(v) {
+  const [h, m] = String(v).split(':').map(Number);
+  return h * 60 + m;
+}
+
+function calcImoPersonHours(timeRows) {
+  let total = 0;
+  (timeRows ?? []).forEach(r => {
+    if (!r.start || !r.end || !r.people) return;
+    const hours = (imoTimeToMinutes(r.end) - imoTimeToMinutes(r.start)) / 60;
+    const people = parseFloat(r.people) || 0;
+    if (hours > 0 && people > 0) total += hours * people;
+  });
+  return Math.round(total * 100) / 100;
+}
+
+// のべ人数（時間帯ごとの人数の最大）
+function calcImoMaxPeople(timeRows) {
+  return (timeRows ?? []).reduce((m, r) => Math.max(m, parseFloat(r.people) || 0), 0);
+}
+
+// 作業効率と歩留まり。人時か原料が0なら効率は null
+//   作業効率(kg/人時) = 使用原料kg / 人時（玉ねぎ日報のベスト中国・日本と同じ考え方）
+//   歩留まり(%) = 出来高（通常）kg / 使用原料kg
+function calcImoEfficiency(kind, data) {
+  const personHours = calcImoPersonHours(data?.timeRows);
+  const used = calcImoUsedKg(data?.materials).kg;
+  const produced = calcImoProducedKg(data?.produced);
+  const efficiency = personHours > 0 && used > 0 ? used / personHours : null;
+  const yieldPct = used > 0 && produced.usual > 0 ? (produced.usual / used) * 100 : null;
+  const target = IMO_EFFICIENCY_TARGETS[kind] ?? null;
+  return {
+    kind, personHours, used, produced, efficiency, yieldPct, target,
+    achieved: efficiency != null && target != null ? efficiency >= target : null,
+  };
+}
+
+// 入力済みか（入力状況の一覧用）
+function imoFilled(data) {
+  if (!data) return false;
+  return !!(data.sign || (data.materials ?? []).length || (data.produced ?? []).length
+    || (data.timeRows ?? []).some(r => r.start || r.end || r.people));
+}
+
+function imoAddDaysIso(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function imoTodayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function imoFormatDateJa(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return `${d.getMonth() + 1}/${d.getDate()}（${['日', '月', '火', '水', '木', '金', '土'][d.getDay()]}）`;
+}
+
+function imoEsc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}

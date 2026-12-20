@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - イモ日報</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif; background: #f7f3ec; color: #222; min-height: 100vh; padding-bottom: 60px; }
+    header { background: #8a4b1f; color: #fff; padding: 13px 16px; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+    .btn-back { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; text-decoration: none; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+    .header-title { font-size: 17px; font-weight: 800; }
+    main { max-width: 560px; margin: 0 auto; padding: 16px 12px; }
+    .hidden { display: none !important; }
+    .date-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+    .date-row label { font-size: 14px; font-weight: 700; color: #555; flex-shrink: 0; }
+    input, select, textarea { font-family: inherit; font-size: 16px; border: 1px solid #d8cfc2; border-radius: 10px; padding: 9px 10px; background: #fff; width: 100%; }
+    .kind-cards { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+    .kind-card { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid #e6dccd; border-radius: 16px; padding: 16px; font-family: inherit; cursor: pointer; text-align: left; }
+    .kind-card.filled { border-color: #6a9e3f; background: #f3f9ec; }
+    .kind-icon { font-size: 38px; }
+    .kind-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .kind-name { font-size: 20px; font-weight: 900; color: #5a2f10; }
+    .kind-state { font-size: 14px; font-weight: 800; color: #b26a00; }
+    .kind-card.filled .kind-state { color: #3b6d11; }
+    .history { background: #fff; border-radius: 12px; padding: 12px; }
+    .history-title { font-size: 14px; font-weight: 800; color: #7a3f13; margin-bottom: 8px; }
+    .history-row { display: grid; grid-template-columns: 82px repeat(var(--n), 1fr); gap: 4px; align-items: center; margin-bottom: 4px; font-size: 13px; }
+    .history-row.head span { font-weight: 800; color: #666; text-align: center; font-size: 12px; }
+    .history-row.selected { background: #fff4e0; border-radius: 6px; }
+    .history-cell { border: 1px solid #eee; border-radius: 8px; padding: 6px 0; background: #fafafa; font-family: inherit; font-size: 13px; cursor: pointer; }
+    .history-cell.filled { background: #eef7e6; border-color: #cfe5bb; }
+    .section { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .section-title { font-size: 16px; font-weight: 900; color: #5a2f10; margin-bottom: 4px; }
+    .section-note { font-size: 13px; color: #888; margin-bottom: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .row > * { min-width: 0; }
+    .row .grow { flex: 1; }
+    .row .w70 { width: 70px; flex-shrink: 0; }
+    .row .w90 { width: 90px; flex-shrink: 0; }
+    .row .unit { font-size: 14px; color: #555; flex-shrink: 0; }
+    .btn-remove { border: none; background: #f3e3e3; color: #b71c1c; border-radius: 8px; width: 34px; height: 38px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
+    .btn-add { border: 1px dashed #c9a27a; background: #fffaf3; color: #8a4b1f; border-radius: 10px; padding: 9px; width: 100%; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .total { font-size: 15px; font-weight: 800; color: #3b6d11; margin-top: 8px; }
+    .total.warn { color: #b26a00; }
+    .prod-row { flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px dashed #eee3d3; }
+    .p-amount { flex-basis: 100%; display: flex; gap: 8px; align-items: center; }
+    .seg { display: flex; border: 1px solid #d8cfc2; border-radius: 10px; overflow: hidden; flex-shrink: 0; }
+    .seg button { border: none; background: #fff; padding: 9px 8px; font-family: inherit; font-size: 13px; font-weight: 800; color: #666; cursor: pointer; }
+    .seg button.on { background: #8a4b1f; color: #fff; }
+    .seg button.on.redo { background: #c62828; }
+    .time-head { display: flex; gap: 8px; font-size: 12px; color: #888; font-weight: 700; margin-bottom: 4px; }
+    .time-head span { flex: 1; } .time-head span:last-child { flex: 0 0 34px; }
+    .sign-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .sign-tab { border: 1px solid #d8cfc2; background: #fff; border-radius: 16px; padding: 5px 10px; font-family: inherit; font-size: 13px; cursor: pointer; }
+    .sign-tab.active { background: #8a4b1f; color: #fff; border-color: #8a4b1f; }
+    .sign-names { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sign-name-btn { border: 1px solid #d8cfc2; background: #fff; border-radius: 10px; padding: 8px 10px; font-family: inherit; font-size: 14px; cursor: pointer; }
+    .sign-name-btn.selected { background: #fff0dd; border: 2px solid #ef6c00; font-weight: 800; }
+    .sign-current { margin-top: 8px; font-size: 14px; font-weight: 800; color: #3b6d11; }
+    .actions { display: flex; gap: 10px; margin-top: 6px; }
+    .btn-main { flex: 2; background: #8a4b1f; color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: inherit; font-size: 17px; font-weight: 900; cursor: pointer; }
+    .btn-sub { flex: 1; background: #fff; color: #555; border: 1px solid #d8cfc2; border-radius: 14px; padding: 15px; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 200; }
+    .modal-sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
+    .modal-title { font-size: 18px; font-weight: 900; color: #5a2f10; margin-bottom: 12px; text-align: center; }
+    .confirm-line { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0e8dc; font-size: 15px; }
+    .confirm-line span:first-child { color: #777; flex-shrink: 0; }
+    .confirm-line span:last-child { font-weight: 800; text-align: right; }
+    .eff-card { border-radius: 16px; padding: 18px; text-align: center; background: #f3f9ec; margin-bottom: 12px; }
+    .eff-card.not-achieved { background: #fff4e0; }
+    .eff-big { font-size: 34px; font-weight: 900; color: #2e5c28; }
+    .eff-sub { font-size: 14px; color: #555; margin-top: 4px; }
+    .reports-link { display: block; text-align: center; margin-top: 16px; color: #8a4b1f; font-weight: 800; font-size: 15px; }
+  </style>
+</head>
+<body>
+<header>
+  <a class="btn-back" id="backLink" href="staff.html">← 戻る</a>
+  <span class="header-title" id="pageTitle">🍠 イモ日報</span>
+</header>
+
+<main>
+  <!-- 1. 日付とイモの種類を選ぶ -->
+  <section id="menuView">
+    <div class="date-row">
+      <label for="imoDate" id="dateLabel">日付</label>
+      <input type="date" id="imoDate" onchange="refreshMenu()">
+    </div>
+    <div class="kind-cards" id="kindCards"></div>
+    <div class="history" id="history"></div>
+    <a class="reports-link" href="imo_reports.html" id="reportsLink">📊 イモ日報レポート</a>
+  </section>
+
+  <!-- 2. 入力 -->
+  <section id="editView" class="hidden">
+    <div class="section">
+      <div class="section-title" id="editTitle"></div>
+      <div class="section-note" id="editDate"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title" id="signTitle">サイン（書いた人）</div>
+      <div id="signPicker"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title" id="matTitle">使用原料</div>
+      <div class="section-note" id="matNote">入れ物と個数。鉄コン・フレコンは重さ(kg)を入れる</div>
+      <div id="matRows"></div>
+      <button type="button" class="btn-add" onclick="addMaterialRow()" id="matAdd">＋ 入れ物を追加</button>
+      <div class="total" id="matTotal"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title" id="timeTitle">時間と作業人数</div>
+      <div class="section-note" id="timeNote">途中で人数が変わったら行を分ける（例：830 → 8:30）</div>
+      <div class="time-head"><span id="thStart">開始</span><span id="thEnd">終了</span><span id="thPeople">人数</span><span></span></div>
+      <div id="timeRows"></div>
+      <button type="button" class="btn-add" onclick="addTimeRow()" id="timeAdd">＋ 時間を追加</button>
+      <div class="total" id="timeTotal"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title" id="prodTitle">出来高</div>
+      <div class="section-note" id="prodNote">15kg入り×ケース数。半端は重さ(kg)を入れる</div>
+      <div id="prodRows"></div>
+      <button type="button" class="btn-add" onclick="addProducedRow()" id="prodAdd">＋ 出来高を追加</button>
+      <div class="total" id="prodTotal"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title" id="condTitle">きょうのようす</div>
+      <textarea id="todayCondition" rows="3"></textarea>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn-sub" onclick="backToMenu()" id="editBack">戻る</button>
+      <button type="button" class="btn-main" onclick="openConfirm()" id="editSave">保存する</button>
+    </div>
+  </section>
+</main>
+
+<div class="modal hidden" id="confirmModal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="confirmTitle">これで保存していいですか？</div>
+    <div id="confirmBody"></div>
+    <div class="actions" style="margin-top:14px;">
+      <button type="button" class="btn-sub" onclick="closeModal('confirmModal')" id="confirmBack">戻って直す</button>
+      <button type="button" class="btn-main" onclick="saveReport()" id="confirmSave">保存する</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="resultModal">
+  <div class="modal-sheet">
+    <div id="resultBody"></div>
+    <div class="actions"><button type="button" class="btn-main" onclick="closeModal('resultModal')" id="resultOk">OK</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/imo-common.js"></script>
+<script>
+  // イモ日報の入力（スタッフ）。玉ねぎ日報と同じ流れ：日付 → イモの種類のカード → 入力 → 確認 → 保存 → 作業効率
+  // 文言はスタッフが選んだ言語（staffLang）。日本語以外は「その言語 / 日本語」で併記（インドネシア語・クメール語はAI翻訳）
+  const I18N = {
+    ja: {
+      back: '戻る', title: 'イモ日報', date: '日付', notFilled: '未入力', filled: '✅ 入力済み', tapToInput: '押して入力',
+      historyTitle: '最近7日の入力状況', reports: 'イモ日報レポート',
+      sign: 'サイン（書いた人）', materials: '使用原料', matNote: '入れ物と個数。鉄コン・フレコンは重さ(kg)を入れる', matAdd: '＋ 入れ物を追加',
+      count: '個', usedTotal: '使用原料の合計', missingWeight: '重さが入っていない行があります',
+      time: '時間と作業人数', timeNote: '途中で人数が変わったら行を分ける（例：830 → 8:30）', timeAdd: '＋ 時間を追加',
+      start: '開始', end: '終了', people: '人数', personHours: 'のべ作業時間', hoursUnit: '人時',
+      produced: '出来高', prodNote: '15kg入り×ケース数。半端は重さ(kg)を入れる', prodAdd: '＋ 出来高を追加',
+      usual: '通常', redo: 'やり直し', cases: 'ケース', half: '半端', caseLabel: '15kg入り', producedTotal: '出来高（通常）',
+      condition: 'きょうのようす', save: '保存する', saving: '保存中...', confirmTitle: 'これで保存していいですか？', fixBack: '戻って直す',
+      needSign: 'サインを選んでください', badTime: '時間の入力を確認してください（終了は開始より後）',
+      saveFailed: '保存に失敗しました', loadFailed: '読み込みに失敗しました',
+      efficiency: '作業効率', effUnit: 'kg/人時', target: '目標', achieved: '目標達成！', notAchieved: 'あと少し', yieldLabel: '歩留まり', nice: 'おつかれさまでした！',
+      signSelected: '選択中',
+    },
+    id: {
+      back: 'Kembali', title: 'Laporan Ubi', date: 'Tanggal', notFilled: 'Belum diisi', filled: '✅ Sudah diisi', tapToInput: 'Tekan untuk mengisi',
+      historyTitle: 'Status 7 hari terakhir', reports: 'Laporan Ubi',
+      sign: 'Tanda tangan (penulis)', materials: 'Bahan baku', matNote: 'Wadah dan jumlah. Untuk tetsukon/furekon isi berat (kg)', matAdd: '+ Tambah wadah',
+      count: 'buah', usedTotal: 'Total bahan baku', missingWeight: 'Ada baris tanpa berat',
+      time: 'Waktu dan jumlah pekerja', timeNote: 'Jika jumlah orang berubah, pisahkan barisnya (contoh: 830 → 8:30)', timeAdd: '+ Tambah waktu',
+      start: 'Mulai', end: 'Selesai', people: 'Orang', personHours: 'Total jam kerja', hoursUnit: 'orang-jam',
+      produced: 'Hasil', prodNote: 'Isi 15kg × jumlah kotak. Sisa: isi berat (kg)', prodAdd: '+ Tambah hasil',
+      usual: 'Biasa', redo: 'Ulang', cases: 'kotak', half: 'Sisa', caseLabel: 'Isi 15kg', producedTotal: 'Hasil (biasa)',
+      condition: 'Keadaan hari ini', save: 'Simpan', saving: 'Menyimpan...', confirmTitle: 'Simpan seperti ini?', fixBack: 'Kembali dan perbaiki',
+      needSign: 'Silakan pilih tanda tangan', badTime: 'Periksa waktu (selesai harus setelah mulai)',
+      saveFailed: 'Gagal menyimpan', loadFailed: 'Gagal memuat',
+      efficiency: 'Efisiensi kerja', effUnit: 'kg/orang-jam', target: 'Target', achieved: 'Target tercapai!', notAchieved: 'Sedikit lagi', yieldLabel: 'Rendemen', nice: 'Terima kasih atas kerja kerasnya!',
+      signSelected: 'Dipilih',
+    },
+    km: {
+      back: 'ត្រឡប់', title: 'របាយការណ៍ដំឡូង', date: 'កាលបរិច្ឆេទ', notFilled: 'មិនទាន់បំពេញ', filled: '✅ បានបំពេញ', tapToInput: 'ចុចដើម្បីបំពេញ',
+      historyTitle: 'ស្ថានភាព ៧ ថ្ងៃចុងក្រោយ', reports: 'របាយការណ៍ដំឡូង',
+      sign: 'ហត្ថលេខា (អ្នកសរសេរ)', materials: 'វត្ថុធាតុដើម', matNote: 'ធុង និងចំនួន។ សម្រាប់ធុងដែក/ថង់ធំ បញ្ចូលទម្ងន់ (kg)', matAdd: '+ បន្ថែមធុង',
+      count: 'ចំនួន', usedTotal: 'វត្ថុធាតុដើមសរុប', missingWeight: 'មានជួរដែលគ្មានទម្ងន់',
+      time: 'ម៉ោង និងចំនួនកម្មករ', timeNote: 'បើចំនួនមនុស្សប្តូរ សូមបំបែកជួរ (ឧ. 830 → 8:30)', timeAdd: '+ បន្ថែមម៉ោង',
+      start: 'ចាប់ផ្តើម', end: 'បញ្ចប់', people: 'មនុស្ស', personHours: 'ម៉ោងការងារសរុប', hoursUnit: 'មនុស្ស-ម៉ោង',
+      produced: 'ផលិតផល', prodNote: '15kg × ចំនួនប្រអប់។ សល់៖ បញ្ចូលទម្ងន់ (kg)', prodAdd: '+ បន្ថែមផលិតផល',
+      usual: 'ធម្មតា', redo: 'ធ្វើឡើងវិញ', cases: 'ប្រអប់', half: 'សល់', caseLabel: '15kg', producedTotal: 'ផលិតផល (ធម្មតា)',
+      condition: 'ស្ថានភាពថ្ងៃនេះ', save: 'រក្សាទុក', saving: 'កំពុងរក្សាទុក...', confirmTitle: 'រក្សាទុកដូចនេះមែនទេ?', fixBack: 'ត្រឡប់ទៅកែ',
+      needSign: 'សូមជ្រើសហត្ថលេខា', badTime: 'សូមពិនិត្យម៉ោង (បញ្ចប់ត្រូវក្រោយចាប់ផ្តើម)',
+      saveFailed: 'រក្សាទុកមិនជោគជ័យ', loadFailed: 'ផ្ទុកមិនជោគជ័យ',
+      efficiency: 'ប្រសិទ្ធភាពការងារ', effUnit: 'kg/មនុស្ស-ម៉ោង', target: 'គោលដៅ', achieved: 'សម្រេចគោលដៅ!', notAchieved: 'បន្តិចទៀត', yieldLabel: 'ទិន្នផល', nice: 'អរគុណសម្រាប់ការខិតខំ!',
+      signSelected: 'បានជ្រើស',
+    },
+  };
+  let uiLang = localStorage.getItem('staffLang') || 'ja';
+  function t(key) {
+    const ja = I18N.ja[key];
+    const d = I18N[uiLang];
+    if (uiLang === 'ja' || !d || d[key] == null) return ja;
+    return `${d[key]} / ${ja}`;
+  }
+  const esc = imoEsc;
+
+  function applyText() {
+    const set = (id, key, prefix = '') => { const el = document.getElementById(id); if (el) el.textContent = prefix + t(key); };
+    set('backLink', 'back', '← '); set('pageTitle', 'title', '🍠 '); set('dateLabel', 'date'); set('reportsLink', 'reports', '📊 ');
+    set('signTitle', 'sign'); set('matTitle', 'materials'); set('matNote', 'matNote'); set('matAdd', 'matAdd');
+    set('timeTitle', 'time'); set('timeNote', 'timeNote'); set('timeAdd', 'timeAdd'); set('thStart', 'start'); set('thEnd', 'end'); set('thPeople', 'people');
+    set('prodTitle', 'produced'); set('prodNote', 'prodNote'); set('prodAdd', 'prodAdd'); set('condTitle', 'condition');
+    set('editBack', 'back'); set('editSave', 'save'); set('confirmTitle', 'confirmTitle'); set('confirmBack', 'fixBack'); set('confirmSave', 'save');
+  }
+
+  let currentProfile = null;
+  let byDateKind = {};   // 'YYYY-MM-DD|kind' -> data
+  let editDate = '', editKind = '';
+  let pendingData = null;
+
+  // ── 1. メニュー：日付・種類のカード・最近7日の入力状況 ──
+  async function refreshMenu() {
+    const selected = document.getElementById('imoDate').value || imoTodayIso();
+    const from = imoAddDaysIso(imoTodayIso(), -6);
+    const { data, error } = await supabaseClient.from('imo_reports').select('date, kind, data')
+      .gte('date', selected < from ? selected : from);
+    if (error) { console.error(error); alert(t('loadFailed') + '\n' + (error.message || '')); return; }
+    byDateKind = Object.fromEntries((data ?? []).map(r => [`${r.date}|${r.kind}`, r.data]));
+
+    document.getElementById('kindCards').innerHTML = IMO_KINDS.map((k, i) => {
+      const filled = imoFilled(byDateKind[`${selected}|${k.kind}`]);
+      return `
+        <button type="button" class="kind-card ${filled ? 'filled' : ''}" onclick="openEdit('${selected}', ${i})">
+          <span class="kind-icon">${k.icon}</span>
+          <span class="kind-text"><span class="kind-name">${esc(k.kind)}</span>
+          <span class="kind-state">${filled ? t('filled') : t('tapToInput')}</span></span>
+        </button>`;
+    }).join('');
+
+    const days = Array.from({ length: 7 }, (_, i) => imoAddDaysIso(imoTodayIso(), -i));
+    const n = IMO_KINDS.length;
+    document.getElementById('history').innerHTML = `
+      <div class="history-title">${t('historyTitle')}</div>
+      <div class="history-row head" style="--n:${n}"><span></span>${IMO_KINDS.map(k => `<span>${k.icon}${esc(k.kind)}</span>`).join('')}</div>
+      ${days.map(d => `
+        <div class="history-row ${d === selected ? 'selected' : ''}" style="--n:${n}">
+          <span>${imoFormatDateJa(d)}</span>
+          ${IMO_KINDS.map((k, i) => {
+            const filled = imoFilled(byDateKind[`${d}|${k.kind}`]);
+            return `<button type="button" class="history-cell ${filled ? 'filled' : ''}" onclick="openEdit('${d}', ${i})">${filled ? '✅' : '—'}</button>`;
+          }).join('')}
+        </div>`).join('')}`;
+  }
+
+  function showView(name) {
+    document.getElementById('menuView').classList.toggle('hidden', name !== 'menu');
+    document.getElementById('editView').classList.toggle('hidden', name !== 'edit');
+    window.scrollTo(0, 0);
+  }
+
+  function backToMenu() {
+    showView('menu');
+    refreshMenu();
+  }
+
+  // ── 2. 入力 ──
+  async function openEdit(dateStr, ki) {
+    editDate = dateStr;
+    editKind = IMO_KINDS[ki].kind;
+    document.getElementById('imoDate').value = dateStr;
+    const d = byDateKind[`${dateStr}|${editKind}`] || {};
+    document.getElementById('editTitle').textContent = `${IMO_KINDS[ki].icon} ${editKind}`;
+    document.getElementById('editDate').textContent = imoFormatDateJa(dateStr);
+    await loadSignStaff();
+    initSignPicker(d.sign);
+    document.getElementById('matRows').innerHTML = '';
+    (d.materials?.length ? d.materials : [{ type: IMO_PACKAGES[0], count: '' }]).forEach(m => addMaterialRow(m));
+    document.getElementById('timeRows').innerHTML = '';
+    (d.timeRows?.length ? d.timeRows : [{}]).forEach(r => addTimeRow(r));
+    document.getElementById('prodRows').innerHTML = '';
+    (d.produced?.length ? d.produced : [{ kind: '通常', pack: 'case', count: '' }]).forEach(r => addProducedRow(r));
+    document.getElementById('todayCondition').value = d.todayCondition || '';
+    recalc();
+    showView('edit');
+  }
+
+  // サイン：社員リスト（玉ねぎ日報と同じ staff_sign_names）から選ぶ
+  const SIGN_LANG_CATEGORY = { ja: '日本人', id: 'インドネシア', km: 'カンボジア' };
+  const SIGN_CATEGORY_FLAGS = { '日本人': '🇯🇵', 'インドネシア': '🇮🇩', 'カンボジア': '🇰🇭', 'ベトナム': '🇻🇳' };
+  let signStaff = null, selectedSign = '', signTab = '';
+  async function loadSignStaff() {
+    if (signStaff) return;
+    const { data, error } = await supabaseClient.rpc('staff_sign_names');
+    if (error) console.error(error);
+    signStaff = data ?? [];
+  }
+  function signCategories() {
+    const cats = [...new Set(signStaff.map(s => s.category || 'その他'))];
+    const preferred = SIGN_LANG_CATEGORY[uiLang];
+    return cats.sort((a, b) => (b === preferred) - (a === preferred));
+  }
+  function initSignPicker(current) {
+    selectedSign = current || '';
+    const me = signStaff.find(s => s.name === selectedSign);
+    signTab = me ? (me.category || 'その他') : signCategories()[0];
+    renderSignPicker();
+  }
+  function renderSignPicker() {
+    const cats = signCategories();
+    const tabs = cats.length > 1 ? `<div class="sign-tabs">${cats.map(c => `<button type="button" class="sign-tab ${c === signTab ? 'active' : ''}" data-cat="${esc(c)}">${SIGN_CATEGORY_FLAGS[c] ?? '🌏'} ${esc(c)}</button>`).join('')}</div>` : '';
+    const names = signStaff.filter(s => (s.category || 'その他') === signTab);
+    const el = document.getElementById('signPicker');
+    el.innerHTML = tabs
+      + `<div class="sign-names">${names.map(s => `<button type="button" class="sign-name-btn ${s.name === selectedSign ? 'selected' : ''}" data-name="${esc(s.name)}">${esc(s.name)}</button>`).join('')}</div>`
+      + (selectedSign ? `<div class="sign-current">✔ ${t('signSelected')}：${esc(selectedSign)}</div>` : '');
+    el.querySelectorAll('.sign-tab').forEach(b => b.onclick = () => { signTab = b.dataset.cat; renderSignPicker(); });
+    el.querySelectorAll('.sign-name-btn').forEach(b => b.onclick = () => { selectedSign = selectedSign === b.dataset.name ? '' : b.dataset.name; renderSignPicker(); });
+  }
+
+  // 使用原料の行
+  function addMaterialRow(m = { type: IMO_PACKAGES[0], count: '' }) {
+    const manual = IMO_MANUAL_WEIGHT_PACKAGES.includes(m.type);
+    const row = document.createElement('div');
+    row.className = 'row mat-row';
+    row.innerHTML = `
+      <select class="grow m-type" onchange="onMaterialTypeChange(this)">${IMO_PACKAGES.map(p => `<option ${p === m.type ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <input type="number" inputmode="numeric" min="0" class="w70 m-count ${manual ? 'hidden' : ''}" value="${esc(m.count ?? '')}" oninput="recalc()">
+      <span class="unit m-count-unit ${manual ? 'hidden' : ''}">${t('count')}</span>
+      <input type="number" inputmode="decimal" min="0" step="0.1" class="w90 m-kg ${manual ? '' : 'hidden'}" value="${esc(m.kg ?? '')}" placeholder="kg" oninput="recalc()">
+      <span class="unit m-kg-unit ${manual ? '' : 'hidden'}">kg</span>
+      <button type="button" class="btn-remove" onclick="this.closest('.row').remove(); recalc()">×</button>`;
+    document.getElementById('matRows').appendChild(row);
+    recalc();
+  }
+  function onMaterialTypeChange(sel) {
+    const row = sel.closest('.row');
+    const manual = IMO_MANUAL_WEIGHT_PACKAGES.includes(sel.value);
+    row.querySelector('.m-count').classList.toggle('hidden', manual);
+    row.querySelector('.m-count-unit').classList.toggle('hidden', manual);
+    row.querySelector('.m-kg').classList.toggle('hidden', !manual);
+    row.querySelector('.m-kg-unit').classList.toggle('hidden', !manual);
+    recalc();
+  }
+  function collectMaterials() {
+    return [...document.querySelectorAll('.mat-row')].map(r => {
+      const type = r.querySelector('.m-type').value;
+      return IMO_MANUAL_WEIGHT_PACKAGES.includes(type)
+        ? { type, kg: r.querySelector('.m-kg').value }
+        : { type, count: r.querySelector('.m-count').value };
+    }).filter(m => (m.count !== undefined ? m.count !== '' : m.kg !== ''));
+  }
+
+  // 時間と人数の行（時刻は 830 → 08:30 のように整える）
+  function normalizeTime(text) {
+    const s = String(text ?? '').trim().replace(/[０-９：．]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    const m = s.match(/^(\d{1,2})(?:[:.]?(\d{2}))?$/);
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2] ?? 0);
+    if (h > 23 || min > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  }
+  function addTimeRow(r = {}) {
+    const row = document.createElement('div');
+    row.className = 'row time-row';
+    const ti = (cls, v) => `<input type="text" inputmode="numeric" autocomplete="off" class="grow ${cls}" placeholder="830" value="${esc(v ?? '')}" onchange="this.value = normalizeTime(this.value) ?? this.value.trim(); recalc()">`;
+    row.innerHTML = `${ti('t-start', r.start)}${ti('t-end', r.end)}
+      <input type="number" inputmode="numeric" min="0" max="99" class="grow t-people" value="${esc(r.people ?? '')}" oninput="recalc()">
+      <button type="button" class="btn-remove" onclick="this.closest('.row').remove(); recalc()">×</button>`;
+    document.getElementById('timeRows').appendChild(row);
+  }
+  function collectTimeRows() {
+    return [...document.querySelectorAll('.time-row')].map(r => ({
+      start: normalizeTime(r.querySelector('.t-start').value) ?? r.querySelector('.t-start').value.trim(),
+      end: normalizeTime(r.querySelector('.t-end').value) ?? r.querySelector('.t-end').value.trim(),
+      people: r.querySelector('.t-people').value,
+    })).filter(r => r.start || r.end || r.people);
+  }
+  function hasBadTime(rows) {
+    const ok = v => /^\d{2}:\d{2}$/.test(v);
+    return rows.some(r => (r.start && !ok(r.start)) || (r.end && !ok(r.end)) || (r.start && r.end && r.end <= r.start));
+  }
+
+  // 出来高の行：通常／やり直し、15kg入り×ケース／半端（重さ）
+  function addProducedRow(r = { kind: '通常', pack: 'case', count: '' }) {
+    const row = document.createElement('div');
+    row.className = 'row prod-row';
+    row.dataset.kind = r.kind || '通常';
+    row.dataset.pack = r.pack || 'case';
+    row.innerHTML = `
+      <div class="seg"><button type="button" class="k-usual">${esc(t('usual').split(' / ')[0])}</button><button type="button" class="k-redo redo">${esc(t('redo').split(' / ')[0])}</button></div>
+      <div class="seg"><button type="button" class="p-case">15kg</button><button type="button" class="p-half">${esc(t('half').split(' / ')[0])}</button></div>
+      <button type="button" class="btn-remove" style="margin-left:auto;" onclick="this.closest('.row').remove(); recalc()">×</button>
+      <div class="p-amount">
+        <input type="number" inputmode="numeric" min="0" class="grow p-count" value="${esc(r.count ?? '')}" oninput="recalc()">
+        <span class="unit p-count-unit">${t('cases').split(' / ')[0]}</span>
+        <input type="number" inputmode="decimal" min="0" step="0.1" class="grow p-kg" value="${esc(r.kg ?? '')}" placeholder="kg" oninput="recalc()">
+        <span class="unit p-kg-unit">kg</span>
+      </div>`;
+    row.querySelector('.k-usual').onclick = () => { row.dataset.kind = '通常'; paintProduced(row); recalc(); };
+    row.querySelector('.k-redo').onclick = () => { row.dataset.kind = 'やり直し'; paintProduced(row); recalc(); };
+    row.querySelector('.p-case').onclick = () => { row.dataset.pack = 'case'; paintProduced(row); recalc(); };
+    row.querySelector('.p-half').onclick = () => { row.dataset.pack = 'half'; paintProduced(row); recalc(); };
+    paintProduced(row);
+    document.getElementById('prodRows').appendChild(row);
+    recalc();
+  }
+  function paintProduced(row) {
+    const half = row.dataset.pack === 'half';
+    row.querySelector('.k-usual').classList.toggle('on', row.dataset.kind !== 'やり直し');
+    row.querySelector('.k-redo').classList.toggle('on', row.dataset.kind === 'やり直し');
+    row.querySelector('.p-case').classList.toggle('on', !half);
+    row.querySelector('.p-half').classList.toggle('on', half);
+    ['.p-count', '.p-count-unit'].forEach(s => row.querySelector(s).classList.toggle('hidden', half));
+    ['.p-kg', '.p-kg-unit'].forEach(s => row.querySelector(s).classList.toggle('hidden', !half));
+  }
+  function collectProduced() {
+    return [...document.querySelectorAll('.prod-row')].map(r => r.dataset.pack === 'half'
+      ? { kind: r.dataset.kind, pack: 'half', kg: r.querySelector('.p-kg').value }
+      : { kind: r.dataset.kind, pack: 'case', count: r.querySelector('.p-count').value })
+      .filter(r => (r.pack === 'half' ? r.kg !== '' : r.count !== ''));
+  }
+
+  function collectData() {
+    return {
+      sign: selectedSign,
+      materials: collectMaterials(),
+      timeRows: collectTimeRows(),
+      produced: collectProduced(),
+      todayCondition: document.getElementById('todayCondition').value.trim(),
+    };
+  }
+
+  function recalc() {
+    const used = calcImoUsedKg(collectMaterials());
+    const ph = calcImoPersonHours(collectTimeRows());
+    const prod = calcImoProducedKg(collectProduced());
+    const mt = document.getElementById('matTotal');
+    mt.textContent = `${t('usedTotal')}：${used.kg}kg${used.missingWeight ? `（${t('missingWeight')}）` : ''}`;
+    mt.classList.toggle('warn', used.missingWeight);
+    document.getElementById('timeTotal').textContent = `${t('personHours')}：${ph} ${t('hoursUnit')}`;
+    document.getElementById('prodTotal').textContent = `${t('producedTotal')}：${prod.usual}kg（15kg×${prod.usualCases}${prod.usual - prod.usualCases * IMO_CASE_KG > 0 ? ` ＋ ${imoRoundKg(prod.usual - prod.usualCases * IMO_CASE_KG)}kg` : ''}）${prod.redo ? ` ／ ${t('redo')} ${prod.redo}kg` : ''}`;
+  }
+
+  // ── 3. 確認 → 保存 ──
+  function openConfirm() {
+    const d = collectData();
+    if (!d.sign) { alert(t('needSign')); return; }
+    if (hasBadTime(d.timeRows)) { alert(t('badTime')); return; }
+    pendingData = d;
+    const e = calcImoEfficiency(editKind, d);
+    const line = (k, v) => `<div class="confirm-line"><span>${k}</span><span>${v}</span></div>`;
+    document.getElementById('confirmBody').innerHTML = [
+      line(t('date'), `${imoFormatDateJa(editDate)} ${esc(editKind)}`),
+      line(t('sign'), esc(d.sign)),
+      line(t('materials'), d.materials.map(m => esc(m.count !== undefined ? `${m.type}×${m.count}` : `${m.type} ${m.kg}kg`)).join('<br>') + `<br>＝ ${e.used}kg`),
+      line(t('time'), d.timeRows.map(r => `${esc(r.start)}〜${esc(r.end)} ${esc(r.people)}人`).join('<br>') + `<br>＝ ${e.personHours} ${t('hoursUnit')}`),
+      line(t('produced'), d.produced.map(r => `${r.kind === 'やり直し' ? `[${esc(t('redo').split(' / ')[0])}] ` : ''}${r.pack === 'half' ? `${esc(r.kg)}kg` : `15kg×${esc(r.count)}`}`).join('<br>') + `<br>＝ ${e.produced.usual}kg`),
+      d.todayCondition ? line(t('condition'), esc(d.todayCondition)) : '',
+    ].join('');
+    document.getElementById('confirmModal').classList.remove('hidden');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
+
+  async function saveReport() {
+    const btn = document.getElementById('confirmSave');
+    btn.disabled = true;
+    btn.textContent = t('saving');
+    const { error } = await supabaseClient.from('imo_reports').upsert({
+      date: editDate, kind: editKind, data: pendingData,
+      updated_by: currentProfile.id, updated_at: new Date().toISOString(),
+    }, { onConflict: 'date,kind' });
+    btn.disabled = false;
+    btn.textContent = t('save');
+    if (error) { console.error(error); alert(t('saveFailed') + '\n' + (error.message || '')); return; }
+    closeModal('confirmModal');
+    showResult(calcImoEfficiency(editKind, pendingData));
+    backToMenu();
+  }
+
+  // 保存後：作業効率と歩留まり（目標があれば達成かどうか）
+  function showResult(e) {
+    const effText = e.efficiency != null ? `${Math.round(e.efficiency * 10) / 10}` : '—';
+    const cls = e.achieved === false ? 'not-achieved' : '';
+    const head = e.achieved === true ? `🎉 ${t('achieved')}` : e.achieved === false ? `💪 ${t('notAchieved')}` : `🙌 ${t('nice')}`;
+    document.getElementById('resultBody').innerHTML = `
+      <div class="eff-card ${cls}">
+        <div style="font-size:18px;font-weight:900;margin-bottom:6px;">${head}</div>
+        <div class="eff-sub">${esc(editKind)}：${t('efficiency')}</div>
+        <div class="eff-big">${effText} <span style="font-size:15px;">${t('effUnit')}</span></div>
+        ${e.target != null ? `<div class="eff-sub">${t('target')}：${e.target} ${t('effUnit')}</div>` : ''}
+        ${e.yieldPct != null ? `<div class="eff-sub">${t('yieldLabel')}：${Math.round(e.yieldPct)}%</div>` : ''}
+      </div>`;
+    document.getElementById('resultModal').classList.remove('hidden');
+  }
+
+  (async () => {
+    applyText();
+    currentProfile = await requireAuth();
+    if (!currentProfile) return;
+    if (currentProfile.role === 'admin') {
+      uiLang = 'ja';
+      applyText();
+      document.getElementById('backLink').href = 'admin.html';
+    }
+    document.getElementById('imoDate').value = imoTodayIso();
+    await refreshMenu();
+  })();
+</script>
+</body>
+</html>
