@@ -1189,6 +1189,13 @@
       box-shadow: 0 1px 4px rgba(0,0,0,0.05);
     }
     .set-manage-row.inactive { opacity: 0.55; }
+    /* 商品の一覧・売れた品物（2026-12-20追加） */
+    button.set-catalog-row { width: 100%; border: none; text-align: left; font-family: inherit; cursor: pointer; }
+    .set-small-btn.set-chip-on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .set-sales-table { background: #fff; border-radius: 12px; overflow: hidden; }
+    .set-sales-row { display: grid; grid-template-columns: 1fr 78px 82px 44px; gap: 6px; padding: 9px 12px; border-bottom: 1px solid #eef2ec; font-size: 14px; align-items: center; }
+    .set-sales-row span:not(:first-child) { text-align: right; }
+    .set-sales-row.head { font-size: 12px; font-weight: 800; color: #2e5c28; background: #f3f9f1; }
     .set-rename-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .set-rename-row input[type="text"] {
       flex: 1; min-width: 0; padding: 11px 12px; font-size: 17px; font-weight: 700;
@@ -1667,7 +1674,8 @@
     const customs = customItems.filter(it => it.category === catKey
       && (opts.includeInactive || it.active)
       && (opts.includeUnpriced || customPriceAt(it, dateStr)));
-    const groups = builtin.map(g => ({ label: g.label, builtinItems: g.items }));
+    // 販売をやめた従来の品種（pos_tile_settings の sku:◯◯ が hidden）は、includeInactive のときだけ含める
+    const groups = builtin.map(g => ({ label: g.label, builtinItems: g.items.filter(it => opts.includeInactive || !builtinStopped(it)) }));
     customs.forEach(c => {
       if (!groups.some(g => g.label === c.group_label)) groups.push({ label: c.group_label, builtinItems: [] });
     });
@@ -1677,7 +1685,12 @@
         ...g.builtinItems.map(it => ({ type: 'builtin', it })),
         ...customs.filter(c => c.group_label === g.label).map(ci => ({ type: 'custom', ci })),
       ],
-    }));
+    })).filter(g => g.skus.length || opts.includeInactive);
+  }
+
+  // 従来の品種（DBの列で持つ商品）の販売停止。追加商品の active と同じ扱いにする（2026-12-20追加）
+  function builtinStopped(it) {
+    return !!posTileSettings[`sku:${it.qtyKey}`]?.hidden;
   }
 
   function renderCustomItemTable() {
@@ -2761,7 +2774,7 @@
           return `<div class="modal-group-band ${gi % 2 === 0 ? 'band-a' : 'band-b'}">${heading}${customRows}</div>`;
         }
 
-        const rows = g.items.map(it => {
+        const rows = g.items.filter(it => !builtinStopped(it) || entry[it.qtyKey] > 0).map(it => {
           const defaultPrice = prices[it.priceDefaultKey];
           const currentPrice = entry[it.priceKey] ?? defaultPrice;
           const priceChanged = currentPrice !== defaultPrice;
@@ -4822,23 +4835,22 @@
     const today = shiftedDateStr(0);
     setShow('何をしますか？', `
       <div class="set-menu">
-        <button type="button" class="set-menu-btn" onclick="setStartPrice()">
-          <span class="set-menu-icon">💴</span>
-          <span><b>価格を変える</b><small>商品とサイズを選んで、新しい価格と、いつから変えるかを決めます</small></span>
+        <button type="button" class="set-menu-btn" onclick="setPush(setCatalog)">
+          <span class="set-menu-icon">📋</span>
+          <span><b>商品の一覧から選ぶ</b><small>商品を探して、価格・名前・売り方を直したり、販売をやめる・再開したりします</small></span>
         </button>
         <button type="button" class="set-menu-btn" onclick="setStartAdd()">
           <span class="set-menu-icon">➕</span>
-          <span><b>商品・サイズを追加する</b><small>新しい野菜や、「1玉」「1袋」などの売り方を追加します。「2玉で500円」のようなまとめ買い価格も設定できます</small></span>
+          <span><b>新しい商品を追加する</b><small>新しい野菜や、「1玉」「1袋」などの売り方を追加します。まとめ買い価格も設定できます</small></span>
+        </button>
+        <button type="button" class="set-menu-btn" onclick="setStartSalesReview()">
+          <span class="set-menu-icon">📊</span>
+          <span><b>売れた品物を振り返る</b><small>期間を選んで、品物ごとに何がいくつ・いくら売れたかを見ます</small></span>
         </button>
         <button type="button" class="set-menu-btn" onclick="setStartRename()">
           <span class="set-menu-icon">✏️</span>
-          <span><b>会計に出る商品名を変える</b><small>店頭会計に出る種類の名前（例：こかぶ）や、サイズの名前（例：規格外（10玉1セット））を変えます</small></span>
+          <span><b>会計に出る品名をまとめて直す</b><small>品名（例：こかぶ）と、その中のサイズの名前を一度に直します</small></span>
         </button>
-        ${customItems.length ? `
-        <button type="button" class="set-menu-btn" onclick="setPush(setManageList)">
-          <span class="set-menu-icon">🛑</span>
-          <span><b>追加した商品の販売をやめる・再開する</b><small>販売をやめた商品は、店頭会計や表の入力画面に出なくなります</small></span>
-        </button>` : ''}
       </div>
       <p class="pos-step-note" style="margin-top:16px;">本日：${fullDateJa(today)}</p>`);
   }
@@ -5133,7 +5145,9 @@
   function setUseNewGroup() {
     const v = document.getElementById('setNewGroup').value.trim();
     if (!v) { alert('品名を入力してください'); return; }
-    setDraft.groupLabel = v;
+    // 「こ かぶ」「ｺｶﾌﾞ」のような表記ゆれで別の品名ができないよう、同じ品名があればそちらを使う
+    const same = (setDraft.groupLabels || []).find(l => setNormalizeName(l) === setNormalizeName(v));
+    setDraft.groupLabel = same || v;
     setPush(setAddSellWay);
   }
 
@@ -5189,13 +5203,20 @@
       alert('重さ（g・kg）は数え方には使えません。\n1つずつ売る品物なら「袋」などを選び、量は次の画面の「中身の目安」に入れてください。\n量って売る品物なら、1つ前に戻って「量って、重さで売る」を選んでください。');
       return;
     }
+    if (setDraft.mode === 'changeUnit') { setApplyUnitChange(unit); return; }
     setDraft.unit = unit;
     setPush(setAddSize);
   }
 
   function setAddSize() {
     const isCount = setDraft.sellWay === 'count';
-    setShow(`${setDraft.groupLabel}：サイズ・規格`, `
+    const same = customItems.filter(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel);
+    const existingHtml = same.length ? `
+      <div class="set-confirm-card" style="margin-bottom:14px;text-align:left;">
+        <div class="set-confirm-sub"><b>「${escHtml(setDraft.groupLabel)}」ですでにある商品</b>（同じものを二重に作らないよう確認してください）</div>
+        ${same.map(it => `<div class="set-confirm-sub">・${escHtml(customItemName(it))}（${escHtml(setSellWayLabel(it.unit))}）${it.active ? '' : '<b>販売停止中</b>'}</div>`).join('')}
+      </div>` : '';
+    setShow(`${setDraft.groupLabel}：サイズ・規格`, `${existingHtml}
       <div class="set-field">
         <label>サイズの名前（なければ空のままでOK）</label>
         <div class="set-input-row"><input type="text" id="setSizeLabel" placeholder="例：L、規格外、小玉" value="${escHtml(setDraft.sizeName || '')}"></div>
@@ -5224,9 +5245,24 @@
     // 中身の目安は、サイズ名のうしろに（）で付けて保存する（DBの項目は増やさない）
     // サイズ名がなく目安だけのときは「1袋（約100g）」の形にそろえる
     const size = note ? `${sizeName || `1${setDraft.unit}`}（${note}）` : sizeName;
-    const dup = customItems.find(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel && it.size_label === size);
+    const dup = customItems.find(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel
+      && setNormalizeName(it.size_label) === setNormalizeName(size));
     if (dup) {
-      alert(`「${customItemName(dup)}」はすでに追加されています。価格を変えるときは「価格を変える」から、販売を再開するときは「販売をやめる・再開する」から操作してください。`);
+      // 同じ名前の商品がある：販売中ならそれを開き、停止中なら再開して使い直せるようにする（同じ名前をもう一度使えないという不便をなくす）
+      const msg = dup.active
+        ? `「${customItemName(dup)}」はすでにあります（販売中）。その商品の画面を開きます。価格や売り方はそこから直せます。`
+        : `「${customItemName(dup)}」は販売停止中です。販売を再開して、その商品の画面を開きます。価格や売り方はそこから直せます。`;
+      if (!confirm(msg)) return;
+      (async () => {
+        if (!dup.active) {
+          const { error } = await supabaseClient.from('ec_items').update({ active: true }).eq('id', dup.id);
+          if (error) { alert('更新に失敗しました'); console.error(error); return; }
+          dup.active = true;
+          renderCustomItemTable();
+        }
+        setStack = [setHome, setCatalog];
+        setPush(() => setItemDetail(`c:${dup.id}`));
+      })();
       return;
     }
     setDraft.sizeLabel = size;
@@ -5444,6 +5480,330 @@
     it.active = !it.active;
     renderCustomItemTable();
     setRerender();
+  }
+
+  // ══ 商品の一覧（2026-12-20 作り直し） ══════════════════════════
+  // 従来の品種も追加商品も1つの一覧で探し、押した商品の「価格・名前・売り方・販売の停止／再開」をそこから直す。
+  // 名前のバラつき・重複を防ぐため、追加の前に同じ品名の商品を見せ、停止中の同じ商品は再開して使い直せるようにする
+  let setCatalogState = { query: '', cat: 'all', showStopped: false };
+
+  // 一覧の1行分：{ ref, cat, groupLabel, name, sku, unit, priceLabel, stopped }
+  function setCatalogItems() {
+    const today = shiftedDateStr(0);
+    const prices = getPricesForDate(today);
+    const list = [];
+    CUSTOM_CATEGORIES.forEach(c => {
+      mergedGroups(c.key, today, { includeInactive: true, includeUnpriced: true }).forEach(g => g.skus.forEach(sku => {
+        if (sku.type === 'builtin') {
+          const it = sku.it;
+          list.push({
+            ref: `b:${it.qtyKey}`, cat: c.key, groupLabel: g.label, sku,
+            name: `${posGroupDisplay(c.key, g.label)}${posBuiltinSizeDisplay(it) ? ' ' + posBuiltinSizeDisplay(it) : ''}`,
+            unit: it.unit || '玉', priceLabel: `${formatYen(prices[it.priceDefaultKey])}/${gramBase(it.unit) !== null ? perUnitLabel(it.unit) : (it.unit || '玉')}`, stopped: builtinStopped(it),
+          });
+        } else {
+          const ci = sku.ci;
+          const p = customPriceAt(ci, today);
+          list.push({
+            ref: `c:${ci.id}`, cat: c.key, groupLabel: g.label, sku, name: customItemName(ci), unit: ci.unit,
+            priceLabel: p ? customPriceLabel(p.unit_price, p.bundles, ci.unit) : 'まだ販売前', stopped: !ci.active,
+          });
+        }
+      }));
+    });
+    return list;
+  }
+
+  // ボタンの引数は文字列になるので、IDは文字列にそろえて探す
+  function setFindItem(id) {
+    return customItems.find(ci => String(ci.id) === String(id));
+  }
+
+  function setCatalogFind(ref) {
+    return setCatalogItems().find(x => x.ref === ref);
+  }
+
+  function setNormalizeName(s) {
+    return String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
+  }
+
+  function setSellWayLabel(unit) {
+    const base = gramBase(unit);
+    if (base !== null) return `量り売り（${base}gあたり）`;
+    if (isKgUnit(unit)) return '量り売り（1kgあたり）';
+    return `1${String(unit).replace(/^×/, '')}ずつ`;
+  }
+
+  function setCatalog() {
+    const st = setCatalogState;
+    const q = setNormalizeName(st.query);
+    const items = setCatalogItems().filter(x =>
+      (st.cat === 'all' || x.cat === st.cat) && (st.showStopped || !x.stopped) && (!q || setNormalizeName(x.name).includes(q)));
+    const chips = [{ key: 'all', label: 'すべて', icon: '' }, ...CUSTOM_CATEGORIES].map(c =>
+      `<button type="button" class="set-small-btn ${st.cat === c.key ? 'set-chip-on' : ''}" onclick="setCatalogState.cat='${c.key}'; setRerender()">${c.icon} ${c.label}</button>`).join('');
+    const rows = items.map(x => {
+      const c = CUSTOM_CATEGORIES.find(c => c.key === x.cat);
+      return `
+        <button type="button" class="set-manage-row set-catalog-row ${x.stopped ? 'inactive' : ''}" onclick="setPush(() => setItemDetail('${x.ref}'))">
+          <div class="set-manage-name">${c ? c.icon : ''} ${escHtml(x.name)}
+            <small>${escHtml(x.priceLabel)}／${escHtml(setSellWayLabel(x.unit))}${x.stopped ? '／<b>販売停止中</b>' : ''}</small>
+          </div>
+          <span style="color:#999;font-size:20px;">›</span>
+        </button>`;
+    }).join('');
+    setShow('📋 商品の一覧', `
+      <div class="set-field" style="margin-bottom:8px;">
+        <div class="set-input-row"><input type="text" id="setCatalogSearch" placeholder="商品名で探す（例：かぶ）" value="${escHtml(st.query)}"
+          oninput="setCatalogState.query=this.value; setCatalogRefreshList()"></div>
+      </div>
+      <div class="set-chip-row" style="margin-bottom:8px;">${chips}</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:#555;margin-bottom:10px;">
+        <input type="checkbox" ${st.showStopped ? 'checked' : ''} onchange="setCatalogState.showStopped=this.checked; setRerender()"> 販売をやめた商品も出す
+      </label>
+      <div id="setCatalogList">${rows || '<p class="pos-step-note">見つかりませんでした</p>'}</div>
+      <button type="button" class="set-next-btn" style="margin-top:12px;" onclick="setStartAdd()">＋ 新しい商品を追加する</button>`);
+  }
+
+  // 検索中は一覧だけ描き直す（入力欄のカーソルが外れないように）
+  function setCatalogRefreshList() {
+    const pos = document.getElementById('setCatalogSearch')?.selectionStart ?? setCatalogState.query.length;
+    setCatalog();
+    const search = document.getElementById('setCatalogSearch');
+    if (search) { search.focus(); search.setSelectionRange(pos, pos); }
+  }
+
+  function setItemDetail(ref) {
+    const x = setCatalogFind(ref);
+    if (!x) { setBack(); return; }
+    const isCustom = x.sku.type === 'custom';
+    const it = isCustom ? null : x.sku.it;
+    // 従来の「かぼちゃ規格外」のように ×100g の整数でしか入れられない品種は、量り売りの追加商品に移せるようにする
+    const canMoveToWeight = !isCustom && gramBase(it.unit) !== null && !x.stopped;
+    setShow(escHtml(x.name), `
+      <div class="set-confirm-card" style="margin-bottom:14px;">
+        <div class="set-confirm-sub">いまの価格：<b>${escHtml(x.priceLabel)}</b></div>
+        <div class="set-confirm-sub">売り方：${escHtml(setSellWayLabel(x.unit))}</div>
+        <div class="set-confirm-sub">${x.stopped ? '🛑 販売停止中（会計や表の入力画面に出ません）' : '✅ 販売中'}</div>
+      </div>
+      <div class="set-menu">
+        <button type="button" class="set-menu-btn" onclick="setDraft = { cat: '${x.cat}' }; setGoPriceForm(setTargetFromSku(${JSON.stringify(x.groupLabel).replace(/"/g, '&quot;')}, setCatalogFind('${ref}').sku))">
+          <span class="set-menu-icon">💴</span><span><b>価格を変える</b><small>新しい価格と、いつから変えるかを決めます</small></span>
+        </button>
+        <button type="button" class="set-menu-btn" onclick="setPush(() => setItemRename('${ref}'))">
+          <span class="set-menu-icon">✏️</span><span><b>名前を変える</b><small>品名やサイズの名前を直します（登録済みの行の記録は元の名前のまま）</small></span>
+        </button>
+        ${isCustom ? `
+        <button type="button" class="set-menu-btn" onclick="setStartChangeUnit('${x.sku.ci.id}')">
+          <span class="set-menu-icon">⚖️</span><span><b>売り方・単位を変える</b><small>「100gあたり」を「1袋ずつ」に直す、など。変えたあと新しい価格を入れます</small></span>
+        </button>` : ''}
+        ${canMoveToWeight ? `
+        <button type="button" class="set-menu-btn" onclick="setMoveBuiltinToWeight('${ref}')">
+          <span class="set-menu-icon">⚖️</span><span><b>重さを自由に入れられるようにする</b><small>いまは100g単位でしか入れられません。量り売りの商品として登録し直し（いまの価格を引き継ぎ）、この商品は販売停止にします</small></span>
+        </button>` : ''}
+        <button type="button" class="set-menu-btn" onclick="setToggleStop('${ref}')">
+          <span class="set-menu-icon">${x.stopped ? '▶️' : '🛑'}</span><span><b>${x.stopped ? '販売を再開する' : '販売をやめる'}</b><small>${x.stopped ? '会計や表の入力画面にまた出るようになります' : '会計や表の入力画面に出なくなります。これまでの記録はそのまま残ります'}</small></span>
+        </button>
+      </div>`);
+  }
+
+  async function setToggleStop(ref) {
+    const x = setCatalogFind(ref);
+    if (!x) return;
+    if (x.sku.type === 'custom') {
+      await setToggleActive(x.sku.ci.id);
+      return;
+    }
+    await savePosTileSetting(`sku:${x.sku.it.qtyKey}`, { hidden: !x.stopped });
+    setRerender();
+  }
+
+  // 名前を変える：追加商品は品名とサイズを直接直す。従来の品種は、会計での表示名（pos_name_settings）を直す
+  function setItemRename(ref) {
+    const x = setCatalogFind(ref);
+    if (!x) { setBack(); return; }
+    if (x.sku.type === 'builtin') {
+      const it = x.sku.it;
+      setShow('✏️ 名前を変える', `
+        <div class="set-field">
+          <label>サイズの名前（会計に出る名前）</label>
+          <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(posBuiltinSizeDisplay(it))}"></div>
+          <p class="pos-step-note">元の名前：${escHtml(it.label || '（なし）')}。表の列名・Excelは元の名前のままです。品名（${escHtml(x.groupLabel)}）を変えるときは、ホームの「会計に出る商品名を変える」から</p>
+        </div>
+        <button type="button" class="set-next-btn" onclick="setSaveBuiltinSizeName('${ref}')">保存する</button>`);
+      return;
+    }
+    const ci = x.sku.ci;
+    setShow('✏️ 名前を変える', `
+      <div class="set-field">
+        <label>品名</label>
+        <div class="set-input-row"><input type="text" id="setItemGroup" value="${escHtml(ci.group_label)}"></div>
+      </div>
+      <div class="set-field">
+        <label>サイズ・中身の目安（例：L、1袋（約100g））</label>
+        <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(ci.size_label || '')}"></div>
+      </div>
+      <p class="pos-step-note">※ これまでに登録した行の記録は、元の名前のまま残ります</p>
+      <button type="button" class="set-next-btn" onclick="setSaveCustomName('${ci.id}')">保存する</button>`);
+  }
+
+  async function setSaveBuiltinSizeName(ref) {
+    const x = setCatalogFind(ref);
+    const name = document.getElementById('setItemSize').value.trim();
+    await savePosNameSetting(`sku:${x.sku.it.qtyKey}`, !name || name === x.sku.it.label ? null : name);
+    setBack();
+  }
+
+  async function setSaveCustomName(id) {
+    const ci = setFindItem(id);
+    const group = document.getElementById('setItemGroup').value.trim();
+    const size = document.getElementById('setItemSize').value.trim();
+    if (!group) { alert('品名を入力してください'); return; }
+    const dup = customItems.find(it => it.id !== ci.id && it.category === ci.category
+      && setNormalizeName(it.group_label) === setNormalizeName(group) && setNormalizeName(it.size_label) === setNormalizeName(size));
+    if (dup) { alert(`「${customItemName(dup)}」がすでにあります（${dup.active ? '販売中' : '販売停止中'}）。別の名前にするか、そちらを使ってください。`); return; }
+    const { error } = await supabaseClient.from('ec_items').update({ group_label: group, size_label: size }).eq('id', ci.id);
+    if (error) { alert('保存に失敗しました'); console.error(error); return; }
+    await loadCustomItems();
+    renderCustomItemTable();
+    setBack();
+  }
+
+  // 売り方・単位を変える（追加商品）：追加のときと同じ画面で選び、最後に新しい価格を入れる
+  function setStartChangeUnit(id) {
+    const ci = setFindItem(id);
+    setDraft = { mode: 'changeUnit', itemId: id, cat: ci.category, groupLabel: customItemName(ci) };
+    setPush(setAddSellWay);
+  }
+
+  async function setApplyUnitChange(unit) {
+    const ci = setFindItem(setDraft.itemId);
+    if (!confirm(`「${customItemName(ci)}」の売り方を「${setSellWayLabel(unit)}」に変えます。\nこのあと、新しい単位での価格を入れてください。\n（これまでに登録した行の記録はそのまま残ります）`)) return;
+    const { error } = await supabaseClient.from('ec_items').update({ unit }).eq('id', ci.id);
+    if (error) { alert('保存に失敗しました'); console.error(error); return; }
+    await loadCustomItems();
+    renderCustomItemTable();
+    const fresh = setFindItem(ci.id);
+    setGoPriceForm({ type: 'custom', item: fresh, name: customItemName(fresh), unit });
+  }
+
+  // 従来の ×100g の品種（かぼちゃ規格外）を、量り売りの追加商品に移す
+  async function setMoveBuiltinToWeight(ref) {
+    const x = setCatalogFind(ref);
+    const it = x.sku.it;
+    const base = gramBase(it.unit);
+    const price = getPricesForDate(shiftedDateStr(0))[it.priceDefaultKey];
+    const size = String(it.label || '').replace(/[（(]\s*\d+\s*g\s*[)）]/i, '').trim();
+    if (!confirm(`「${x.name}」を、重さ（g）を自由に入れられる量り売りの商品として登録し直します。\n価格：${base}gあたり ${formatYen(price)}（いまの価格を引き継ぎ）\n今の商品は販売停止にします（これまでの記録は残ります）。よろしいですか？`)) return;
+    const today = shiftedDateStr(0);
+    const exists = customItems.find(ci => ci.category === x.cat && ci.group_label === x.groupLabel && ci.size_label === size && gramBase(ci.unit) !== null);
+    try {
+      if (!exists) {
+        const { data: item, error } = await supabaseClient.from('ec_items').insert({
+          category: x.cat, group_label: x.groupLabel, size_label: size, unit: `${base}g`, active: true,
+          sort_order: customItems.reduce((m, ci) => Math.max(m, ci.sort_order || 0), 0) + 1, created_by: currentProfile.id,
+        }).select().single();
+        if (error) throw error;
+        const { error: e2 } = await supabaseClient.from('ec_item_prices').insert({ item_id: item.id, start_date: today, unit_price: price, bundles: [], created_by: currentProfile.id });
+        if (e2) throw e2;
+      } else if (!exists.active) {
+        const { error } = await supabaseClient.from('ec_items').update({ active: true }).eq('id', exists.id);
+        if (error) throw error;
+      }
+      await savePosTileSetting(`sku:${it.qtyKey}`, { hidden: true });
+      await loadCustomItems();
+      renderCustomItemTable();
+    } catch (err) {
+      console.error(err);
+      alert('登録に失敗しました');
+      return;
+    }
+    alert('登録しました。会計や表の入力画面では、重さ（g）をそのまま入れられます。');
+    setBack();
+  }
+
+  // ══ 売れた品物の振り返り（2026-12-20追加） ══════════════════════
+  // 期間を選んで、支払い済みの行を品物ごとに合計する。名前が同じ品物（表記ゆれは空白・全角半角を無視）はまとめて数える
+  let setSalesState = { from: '', to: '', rows: null, loading: false };
+
+  function setStartSalesReview() {
+    const today = shiftedDateStr(0);
+    setSalesState = { from: `${today.slice(0, 7)}-01`, to: today, rows: null, loading: false };
+    setPush(setSalesReview);
+    setLoadSales();
+  }
+
+  function setSalesPreset(kind) {
+    const today = shiftedDateStr(0);
+    const [y, m] = today.split('-').map(Number);
+    const pad = n => String(n).padStart(2, '0');
+    const lastDay = (yy, mm) => new Date(yy, mm, 0).getDate();
+    if (kind === 'thisMonth') { setSalesState.from = `${y}-${pad(m)}-01`; setSalesState.to = today; }
+    if (kind === 'lastMonth') { const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1; setSalesState.from = `${py}-${pad(pm)}-01`; setSalesState.to = `${py}-${pad(pm)}-${pad(lastDay(py, pm))}`; }
+    if (kind === 'thisYear') { setSalesState.from = `${y}-01-01`; setSalesState.to = today; }
+    if (kind === 'lastYearSameMonth') { setSalesState.from = `${y - 1}-${pad(m)}-01`; setSalesState.to = `${y - 1}-${pad(m)}-${pad(lastDay(y - 1, m))}`; }
+    setLoadSales();
+  }
+
+  async function setLoadSales() {
+    const st = setSalesState;
+    st.loading = true;
+    setRerender();
+    const all = [];
+    for (let page = 0; page < 20; page++) {
+      const { data, error } = await supabaseClient.from('melon_entries').select('*')
+        .gte('entry_date', st.from).lte('entry_date', st.to).range(page * 1000, page * 1000 + 999);
+      if (error) { console.error(error); alert('データの取得に失敗しました'); st.loading = false; setRerender(); return; }
+      all.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    st.rows = all;
+    st.loading = false;
+    setRerender();
+  }
+
+  function setSalesTotals(rows) {
+    const map = new Map();
+    rows.filter(e => e.paid).forEach(e => salesItemLines(e).forEach(l => {
+      // 「かぼちゃ 規格外(100g)」と「かぼちゃ 規格外」のように、量り売りの (100g) の書き方だけ違うものも同じとみなす
+      const isGram = gramBase(l.unit) !== null;
+      const label = isGram ? l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, '') : l.label;
+      const key = `${l.category}|${setNormalizeName(label)}|${isGram ? 'g' : l.unit}`;
+      const a = map.get(key);
+      if (a) { a.qty += l.qty; a.amount += l.amount; a.count++; } else map.set(key, { ...l, count: 1 });
+    }));
+    return [...map.values()].sort((a, b) => b.amount - a.amount);
+  }
+
+  function setSalesReview() {
+    const st = setSalesState;
+    const presets = [['thisMonth', '今月'], ['lastMonth', '先月'], ['thisYear', '今年'], ['lastYearSameMonth', '去年の同じ月']]
+      .map(([k, l]) => `<button type="button" class="set-small-btn" onclick="setSalesPreset('${k}')">${l}</button>`).join('');
+    let body = '';
+    if (st.loading || !st.rows) body = '<p class="pos-step-note">読み込み中...</p>';
+    else {
+      const totals = setSalesTotals(st.rows);
+      const sum = totals.reduce((s, x) => s + x.amount, 0);
+      const catLabel = k => ({ melon: '🍈', suika: '🍉', veggie: '🥬', onion: '🧅', other: '📦', box: '📦' }[k] || '');
+      body = totals.length ? `
+        <div class="set-confirm-sub" style="margin-bottom:8px;">支払い済み ${st.rows.filter(e => e.paid).length}件／合計 <b>${formatYen(sum)}</b>（送料を除く）</div>
+        <div class="set-sales-table">
+          <div class="set-sales-row head"><span>品物</span><span>数量</span><span>金額</span><span>割合</span></div>
+          ${totals.map(x => `
+            <div class="set-sales-row"><span>${catLabel(x.category)} ${escHtml(x.label)}</span>
+              <span>${escHtml(gramBase(x.unit) !== null ? formatQtyUnit(x.qty, x.unit) : `${roundQty(x.qty)}${String(x.unit).replace(/^×/, '')}`)}</span>
+              <span>${formatYen(x.amount)}</span><span>${sum ? Math.round(x.amount / sum * 100) : 0}%</span></div>`).join('')}
+        </div>
+        <p class="pos-step-note">※ 同じ名前の品物はまとめて数えています（空白や全角・半角の違いは同じとみなす）。名前が違う重複は、商品の一覧で名前をそろえると、次からまとまって見えます</p>`
+        : '<p class="pos-step-note">この期間に支払い済みの売上はありません</p>';
+    }
+    setShow('📊 売れた品物を振り返る', `
+      <div class="set-chip-row" style="margin-bottom:8px;">${presets}</div>
+      <div class="pos-direct-row" style="margin:0 0 12px;">
+        <input type="date" style="min-width:0;font-size:15px;" value="${st.from}" onchange="setSalesState.from=this.value; setLoadSales()">
+        <span>〜</span>
+        <input type="date" style="min-width:0;font-size:15px;" value="${st.to}" onchange="setSalesState.to=this.value; setLoadSales()">
+      </div>
+      ${body}`);
   }
 
   // ── 初期化 ──────────────────────────────────────────────
