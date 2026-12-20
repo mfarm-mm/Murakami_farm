@@ -5416,6 +5416,9 @@
     await loadPricePeriods();
     await loadEntries();
 
+    // 読み込みが終わる前に店頭会計を開いていた場合、品物の表示・非表示や追加商品が反映されていないので描き直す（2026-12-20）
+    if (document.getElementById('posOverlay').classList.contains('open')) renderPos();
+
     // 別の月の表から「店頭会計」を押して今月の表に移動してきた場合は、そのまま会計画面を開く
     if (params.get('pos') === '1') openPos();
   })();
