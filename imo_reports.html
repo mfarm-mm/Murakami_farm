@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - イモ日報レポート</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif; background: #f7f3ec; color: #222; min-height: 100vh; padding-bottom: 40px; }
+    header { background: #8a4b1f; color: #fff; padding: 13px 16px; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+    .btn-back { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; text-decoration: none; flex-shrink: 0; }
+    .header-title { font-size: 17px; font-weight: 800; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px 12px; }
+    .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+    .filters input, .filters select { font-family: inherit; font-size: 15px; border: 1px solid #d8cfc2; border-radius: 8px; padding: 6px 8px; }
+    .note { font-size: 13px; color: #777; margin-bottom: 8px; }
+    .table-wrap { overflow-x: auto; background: #fff; border-radius: 12px; }
+    table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid #f0e8dc; text-align: right; white-space: nowrap; }
+    th { background: #fbf6ee; color: #7a3f13; font-size: 12px; font-weight: 800; }
+    td.l, th.l { text-align: left; }
+    tr.detail-row td { white-space: normal; text-align: left; background: #fffdf9; font-size: 13px; color: #444; }
+    .eff.ok { color: #2e7d32; font-weight: 900; }
+    .eff.ng { color: #c62828; font-weight: 900; }
+    .btn-detail { border: 1px solid #d8cfc2; background: #fff; border-radius: 8px; padding: 4px 8px; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .btn { border: none; border-radius: 12px; padding: 12px 18px; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .btn-export { background: #2e5c28; color: #fff; }
+    .btn-delete { background: #fff; color: #c62828; border: 1px solid #e8c3c3; }
+    .sum { font-weight: 900; background: #fbf6ee; }
+  </style>
+</head>
+<body>
+<header>
+  <a class="btn-back" id="backLink" href="imo.html">← 戻る</a>
+  <span class="header-title">🍠 イモ日報レポート</span>
+</header>
+<main>
+  <div class="filters">
+    <label>期間</label>
+    <input type="date" id="fromDate"> 〜 <input type="date" id="toDate">
+    <select id="kindFilter"><option value="">すべての種類</option></select>
+    <button type="button" class="btn-detail" onclick="loadList()">表示</button>
+  </div>
+  <p class="note">作業効率＝使用原料kg ÷ のべ作業時間（人時）。歩留まり＝出来高（通常）kg ÷ 使用原料kg。目標がある種類は、達成で緑・未達で赤。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="l"><input type="checkbox" id="checkAll" onchange="document.querySelectorAll('.row-check').forEach(c => c.checked = this.checked)"></th>
+          <th class="l">日付</th><th class="l">種類</th><th class="l">サイン</th>
+          <th>人数</th><th>人時</th><th>使用原料</th><th>出来高（通常）</th><th>やり直し</th><th>作業効率</th><th>歩留まり</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="listBody"><tr><td colspan="12" class="l">読み込み中...</td></tr></tbody>
+    </table>
+  </div>
+  <div class="actions" id="adminActions">
+    <button type="button" class="btn btn-export" onclick="exportExcel()">選んだ日報をExcel出力</button>
+    <button type="button" class="btn btn-delete" id="deleteBtn" onclick="deleteSelected()">選んだ日報を削除</button>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/imo-common.js"></script>
+<script>
+  // イモ日報の一覧・作業効率・Excel出力・削除（2026-12-20追加）。
+  // スタッフはイモ日報の画面から、管理者は管理画面の「イモ日報」から開く。Excel出力・削除は管理者のみ
+  const esc = imoEsc;
+  let rows = [];      // imo_reports の行
+  let isAdmin = false;
+
+  const fmt = (v, d = 1) => v == null ? '—' : String(Math.round(v * 10 ** d) / 10 ** d);
+
+  async function loadList() {
+    const from = document.getElementById('fromDate').value;
+    const to = document.getElementById('toDate').value;
+    const kind = document.getElementById('kindFilter').value;
+    let q = supabaseClient.from('imo_reports').select('id, date, kind, data, updated_at').order('date', { ascending: false });
+    if (from) q = q.gte('date', from);
+    if (to) q = q.lte('date', to);
+    if (kind) q = q.eq('kind', kind);
+    const { data, error } = await q;
+    if (error) { console.error(error); alert('データの取得に失敗しました\n' + (error.message || '')); return; }
+    const order = Object.fromEntries(IMO_KINDS.map((k, i) => [k.kind, i]));
+    rows = (data ?? []).sort((a, b) => a.date === b.date ? (order[a.kind] ?? 99) - (order[b.kind] ?? 99) : (a.date < b.date ? 1 : -1));
+    renderList();
+  }
+
+  function renderList() {
+    const body = document.getElementById('listBody');
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="12" class="l">この期間の日報はありません</td></tr>'; return; }
+    let sumPH = 0, sumUsed = 0, sumUsual = 0, sumRedo = 0;
+    body.innerHTML = rows.map((r, i) => {
+      const e = calcImoEfficiency(r.kind, r.data);
+      sumPH += e.personHours; sumUsed += e.used; sumUsual += e.produced.usual; sumRedo += e.produced.redo;
+      const effCls = e.achieved === true ? 'ok' : e.achieved === false ? 'ng' : '';
+      return `
+        <tr>
+          <td class="l"><input type="checkbox" class="row-check" value="${i}"></td>
+          <td class="l">${imoFormatDateJa(r.date)}</td>
+          <td class="l">${esc(r.kind)}</td>
+          <td class="l">${esc(r.data?.sign || '')}</td>
+          <td>${calcImoMaxPeople(r.data?.timeRows) || '—'}</td>
+          <td>${fmt(e.personHours, 2)}</td>
+          <td>${e.used}kg${calcImoUsedKg(r.data?.materials).missingWeight ? '⚠' : ''}</td>
+          <td>${e.produced.usual}kg</td>
+          <td>${e.produced.redo ? `${e.produced.redo}kg` : '—'}</td>
+          <td class="eff ${effCls}">${fmt(e.efficiency)}</td>
+          <td>${e.yieldPct != null ? `${Math.round(e.yieldPct)}%` : '—'}</td>
+          <td><button type="button" class="btn-detail" onclick="toggleDetail(${i}, this)">詳細</button></td>
+        </tr>
+        <tr class="detail-row" id="detail-${i}" style="display:none;"><td colspan="12">${detailHtml(r)}</td></tr>`;
+    }).join('') + `
+      <tr class="sum">
+        <td></td><td class="l" colspan="4">合計（${rows.length}件）</td>
+        <td>${fmt(sumPH, 2)}</td><td>${imoRoundKg(sumUsed)}kg</td><td>${imoRoundKg(sumUsual)}kg</td><td>${sumRedo ? `${imoRoundKg(sumRedo)}kg` : '—'}</td>
+        <td>${sumPH > 0 && sumUsed > 0 ? fmt(sumUsed / sumPH) : '—'}</td>
+        <td>${sumUsed > 0 && sumUsual > 0 ? `${Math.round(sumUsual / sumUsed * 100)}%` : '—'}</td><td></td>
+      </tr>`;
+  }
+
+  function detailHtml(r) {
+    const d = r.data || {};
+    const mats = (d.materials ?? []).map(m => m.count !== undefined ? `${m.type}×${m.count}` : `${m.type} ${m.kg}kg`).join('、') || '—';
+    const times = (d.timeRows ?? []).map(t => `${t.start}〜${t.end} ${t.people}人`).join('、') || '—';
+    const prod = (d.produced ?? []).map(p => `${p.kind === 'やり直し' ? '[やり直し] ' : ''}${p.pack === 'half' ? `半端 ${p.kg}kg` : `15kg×${p.count}`}`).join('、') || '—';
+    return `<b>使用原料</b>：${esc(mats)}<br><b>時間と人数</b>：${esc(times)}<br><b>出来高</b>：${esc(prod)}<br><b>きょうのようす</b>：${esc(d.todayCondition || '—')}`;
+  }
+
+  function toggleDetail(i, btn) {
+    const tr = document.getElementById(`detail-${i}`);
+    const open = tr.style.display === 'none';
+    tr.style.display = open ? '' : 'none';
+    btn.textContent = open ? '閉じる' : '詳細';
+  }
+
+  function selectedRows() {
+    return [...document.querySelectorAll('.row-check:checked')].map(c => rows[Number(c.value)]);
+  }
+
+  // Excel：「一覧」（1行1日報）と「明細」（原料・時間・出来高を1行ずつ）の2シート
+  function exportExcel() {
+    const sel = selectedRows();
+    if (!sel.length) { alert('出力する日報にチェックを入れてください'); return; }
+    sel.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const list = [['日付', '種類', 'サイン', '最大人数', 'のべ作業時間(人時)', '使用原料(kg)', '出来高・通常(kg)', '出来高・通常(ケース)', 'やり直し(kg)', '作業効率(kg/人時)', '目標(kg/人時)', '歩留まり(%)', 'きょうのようす']];
+    const detail = [['日付', '種類', '区分', '内容', '数', 'kg']];
+    sel.forEach(r => {
+      const d = r.data || {};
+      const e = calcImoEfficiency(r.kind, d);
+      list.push([r.date, r.kind, d.sign || '', calcImoMaxPeople(d.timeRows) || '', e.personHours, e.used, e.produced.usual, e.produced.usualCases,
+        e.produced.redo || '', e.efficiency != null ? Math.round(e.efficiency * 10) / 10 : '', e.target ?? '', e.yieldPct != null ? Math.round(e.yieldPct) : '', d.todayCondition || '']);
+      (d.materials ?? []).forEach(m => detail.push([r.date, r.kind, '使用原料', m.type, m.count ?? '', imoMaterialKg(m) ?? '']));
+      (d.timeRows ?? []).forEach(t => detail.push([r.date, r.kind, '時間', `${t.start}〜${t.end}`, t.people, '']));
+      (d.produced ?? []).forEach(p => detail.push([r.date, r.kind, p.kind === 'やり直し' ? '出来高（やり直し）' : '出来高', p.pack === 'half' ? '半端' : `${IMO_CASE_KG}kg入り`, p.pack === 'half' ? '' : p.count, imoProducedRowKg(p) ?? '']));
+    });
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.aoa_to_sheet(list);
+    ws1['!cols'] = [12, 10, 12, 8, 12, 10, 12, 12, 10, 12, 10, 10, 30].map(w => ({ wch: w }));
+    const ws2 = XLSX.utils.aoa_to_sheet(detail);
+    ws2['!cols'] = [12, 10, 16, 16, 8, 8].map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws1, '一覧');
+    XLSX.utils.book_append_sheet(wb, ws2, '明細');
+    XLSX.writeFile(wb, `イモ日報_${sel[0].date}_${sel[sel.length - 1].date}.xlsx`);
+  }
+
+  async function deleteSelected() {
+    const sel = selectedRows();
+    if (!sel.length) { alert('削除する日報にチェックを入れてください'); return; }
+    if (!confirm(`${sel.length}件の日報を削除しますか？\nこの操作は取り消せません。`)) return;
+    const btn = document.getElementById('deleteBtn');
+    btn.disabled = true;
+    const { error } = await supabaseClient.from('imo_reports').delete().in('id', sel.map(r => r.id));
+    btn.disabled = false;
+    if (error) { console.error(error); alert('削除に失敗しました'); return; }
+    await loadList();
+  }
+
+  (async () => {
+    const profile = await requireAuth();
+    if (!profile) return;
+    if (profile.role !== 'staff' && profile.role !== 'admin') { window.location.href = roleHomePage(profile.role); return; }
+    isAdmin = profile.role === 'admin';
+    if (isAdmin) document.getElementById('backLink').href = 'admin.html';
+    else document.getElementById('adminActions').style.display = 'none';
+    document.getElementById('kindFilter').innerHTML += IMO_KINDS.map(k => `<option>${esc(k.kind)}</option>`).join('');
+    document.getElementById('fromDate').value = imoAddDaysIso(imoTodayIso(), -30);
+    document.getElementById('toDate').value = imoTodayIso();
+    await loadList();
+  })();
+</script>
+</body>
+</html>

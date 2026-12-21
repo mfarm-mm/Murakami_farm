@@ -1462,7 +1462,7 @@
     ja: {
       logout: 'ログアウト', loading: '読み込み中...',
       homeTasks: '指示されたタスク', homeNippo: '今日の作業報告（日報）', homeOnion: '玉ねぎ日報',
-      homeCarrot: 'ニンジン日報', homeChestnut: '栗日報',
+      homeCarrot: 'ニンジン日報', homeChestnut: '栗日報', homeImo: 'イモ日報',
       homeOther: 'その他の報告',
       nippoTitle: '今日の作業報告（日報）',
       nippoNote: '玉ねぎ日報以外の作業で、今日やった作業を選んでください。<br>時間割をタップすると作業を追加できます。',
@@ -1534,7 +1534,7 @@
     id: {
       logout: 'Keluar', loading: 'Memuat...',
       homeTasks: 'Tugas yang Diberikan', homeNippo: 'Laporan Kerja Hari Ini', homeOnion: 'Laporan Bawang',
-      homeCarrot: 'Laporan Wortel', homeChestnut: 'Laporan Kastanye',
+      homeCarrot: 'Laporan Wortel', homeChestnut: 'Laporan Kastanye', homeImo: 'Laporan Ubi',
       homeOther: 'Laporan Lainnya',
       nippoTitle: 'Laporan Kerja Hari Ini',
       nippoNote: 'Pilih pekerjaan yang Anda lakukan hari ini, selain Laporan Bawang.<br>Ketuk jadwal untuk menambahkan pekerjaan.',
@@ -1606,7 +1606,7 @@
     km: {
       logout: 'ចេញ', loading: 'កំពុងផ្ទុក...',
       homeTasks: 'ការងារដែលបានចាត់តាំង', homeNippo: 'របាយការណ៍ការងារថ្ងៃនេះ', homeOnion: 'របាយការណ៍ខ្ទឹមបារាំង',
-      homeCarrot: 'របាយការណ៍ការ៉ុត', homeChestnut: 'របាយការណ៍គ្រាប់ចេសណាត់',
+      homeCarrot: 'របាយការណ៍ការ៉ុត', homeChestnut: 'របាយការណ៍គ្រាប់ចេសណាត់', homeImo: 'របាយការណ៍ដំឡូង',
       homeOther: 'របាយការណ៍ផ្សេងៗ',
       nippoTitle: 'របាយការណ៍ការងារថ្ងៃនេះ',
       nippoNote: 'សូមជ្រើសរើសការងារដែលអ្នកបានធ្វើនៅថ្ងៃនេះ ក្រៅពីរបាយការណ៍ខ្ទឹមបារាំង។<br>ចុចលើតារាងម៉ោង ដើម្បីបន្ថែមការងារ។',
@@ -3341,6 +3341,7 @@
     { icon: '📋', labelKey: 'homeTasks',    ja: '指示されたタスク', wide: true, onClick: () => openTasksView() },
     { icon: '🗓️', labelKey: 'homeNippo',    ja: '今日の作業報告（日報）', wide: true, theme: 'nippo', onClick: () => openNippoView() },
     { icon: '🧅', labelKey: 'homeOnion',    ja: '玉ねぎ日報',   onClick: () => openOnionMenuModal() },
+    { icon: '🍠', labelKey: 'homeImo',      ja: 'イモ日報',     onClick: () => { window.location.href = 'imo.html'; } },
     { icon: '🥕', labelKey: 'homeCarrot',   ja: 'ニンジン日報', comingSoon: true },
     { icon: '🌰', labelKey: 'homeChestnut', ja: '栗日報',       comingSoon: true },
     { icon: '📝', labelKey: 'homeOther',    ja: 'その他の報告', onClick: () => openReportModal() },
