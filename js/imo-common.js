@@ -18,9 +18,9 @@ const IMO_KINDS = [
 
 // ── 使用原料の入れ物（玉ねぎ日報と同じ） ──
 // 重さ = 個数 × 1個の重さ（自動）。鉄コン・フレコンは既定重量がないため重さ(kg)を毎回直接入力
-const IMO_PACKAGES = ['DB(20kg)', 'DB(10kg)', 'コンテナ(20kg)', 'ネット(20kg)', 'ネット(10kg)', '鉄コン', 'フレコン'];
+const IMO_PACKAGES = ['DB(20kg)', 'DB(10kg)', 'DB(5kg)', 'コンテナ(20kg)', 'ネット(20kg)', 'ネット(10kg)', '鉄コン', 'フレコン'];
 const IMO_MANUAL_WEIGHT_PACKAGES = ['鉄コン', 'フレコン'];
-const IMO_PACKAGE_UNIT_KG = { 'DB(20kg)': 20, 'DB(10kg)': 10, 'コンテナ(20kg)': 20, 'ネット(20kg)': 20, 'ネット(10kg)': 10 };
+const IMO_PACKAGE_UNIT_KG = { 'DB(20kg)': 20, 'DB(10kg)': 10, 'DB(5kg)': 5, 'コンテナ(20kg)': 20, 'ネット(20kg)': 20, 'ネット(10kg)': 10 };
 
 // ── 出来高 ──
 const IMO_CASE_KG = 15;                     // 1ケースの重さ
