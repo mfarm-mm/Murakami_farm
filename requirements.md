@@ -781,3 +781,19 @@ Edge Function（サービスロール）専用のテーブル。クライアン�
 - 出来高の行を「[15] kg入り × [ ] ケース」にし、kg入りの数字を行ごとに変えられるようにした（初期値15、候補15・10・5）。`produced[].caseKg` に保存（ない古いデータは15kgとして計算）。半端は従来どおり重さ
 - 保存後の結果に「＝ 使用原料 ◯kg ÷ のべ作業時間 ◯人時」を表示。レポートの列名を「作業効率（原料kg/人時）」に
 - 関連ファイル：`imo.html`、`imo_reports.html`、`js/imo-common.js`（`imoCaseKg`／`imoProducedRowText`）。DB変更なし
+
+## LINEで作業を記録する（2026-12-22追加）
+
+- お客様の依頼（2026-12-22）：作業するとき、会話だけで作業内容を記録できるようにしたい（「何時から名前が◯◯スタート」「玉ねぎ皮むき5人スタート」、終わりの報告、実績の報告）。テンプレも欲しい
+  - 確認した内容：報告するのは**スタッフ全員（外国籍の方も）**、送り先は**LINE**、まず記録したいのは**作業日報（個人の作業）**と**作業タスクの開始・完了**
+- **しくみ**：LINE公式アカウントにメッセージを送ると、Edge Function `line-webhook` が読み取って記録し、reply API で返事をする（返事は月200通の上限に数えない）。読み取りは決まった書き方（テンプレ）だけ（`supabase/functions/line-webhook/parse.ts`）。日本語・インドネシア語・クメール語・英語の言葉に対応
+  - `登録 合言葉 名前` → `line_staff_links` にLINEの人とスタッフ（`kintai_staff`）を結びつける。合言葉は現場QRと同じ `staff_qr_keys.key`。**QRコードの作り直しをすると、LINE登録用のQRも作り直しになる**（登録済みの人はそのまま）
+  - `8:30 こかぶ 収穫 スタート` → `line_work_sessions` に作業中を作る。作物・作業は日報の選択肢（`nippo_crops`／`nippo_tasks`）から探し、なければ書いた言葉を作業名に、作物は「その他」。今日の作業タスク（`tasks`）に同じ作業があれば `task_starts` にも記録。前の作業が作業中なら、この時刻で終わりにして日報に入れる
+  - `12:00 おわり` → 作業中を閉じて `daily_work_entries` に1行（`created_by` は空）。タスクなら `task_completions` も（note に「LINE：名前」）
+  - `取り消し` → 直前のスタート／おわりを取り消す。`使い方` → 書き方を返す。時刻を省略したら送った時刻（日本時間）
+  - 受け取った言葉と結果はすべて `line_work_log` に残す（管理者だけ閲覧可）
+- **友だち追加の動きを変更**：これまでは友だち追加した人を全員、管理者向け通知（`line_recipients` の admin_alert）に登録していた。スタッフも友だち追加するため、友だち追加では使い方を返すだけにし、管理者通知の宛先には `管理者通知 合言葉` と送った人だけを登録する（登録済みの宛先はそのまま）
+- **LINE登録用のQRコード**：`staff_qr.html?type=line`（「💬 LINE登録用」）。読み取るとLINEが開き「登録 合言葉 」が入った状態になる。用紙に送り方のテンプレを3言語で印刷。LINE公式アカウントのベーシックID（`LINE_OA_ID`）の設定が必要
+- **Edge Functions の自動デプロイ**：`.github/workflows/deploy-functions.yml`。main の `supabase/functions/` が変わると、変わった関数だけ Supabase にデプロイ（手動実行も可）。GitHub の Secrets に `SUPABASE_ACCESS_TOKEN` が必要
+- **DB**：`migration_2026-12-22b_line_work_report.sql`（`line_staff_links`、`line_work_sessions`、`line_work_log`）
+- 今後：玉ねぎ・イモなど加工日報の人数・実績（「玉ねぎ皮むき 5人 スタート」「実績 原料 DB20kg×30 出来高 10kg×55」）への記録、管理画面でのLINE受信記録の一覧

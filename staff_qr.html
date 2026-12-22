@@ -108,6 +108,7 @@
 <div class="qr-types">
   <button type="button" data-type="menu" onclick="setQrType('menu')">📱 スタッフメニュー用</button>
   <button type="button" data-type="souko" onclick="setQrType('souko')">📦 在庫倉庫の入口用</button>
+  <button type="button" data-type="line" onclick="setQrType('line')">💬 LINE登録用</button>
 </div>
 
 <div class="sheet">
@@ -147,8 +148,27 @@
       lead: '農薬などを入れる・持ち出すときは<br>スマホのカメラで読み取ってください',
       langs: 'Saat memasukkan / mengambil barang, scan dengan kamera HP<br>ពេលដាក់ចូល / យកចេញ សូមស្កេនដោយកាមេរ៉ាទូរស័ព្ទ',
     },
+    // LINEで作業を記録するための登録（2026-12-22追加）。読み取るとLINEが開き、「登録 合言葉 」が入った状態になるので、
+    // 名前を書き足して送る。LINE公式アカウントを先に友だち追加しておく
+    line: {
+      file: '村上農園_LINE登録用QRコード.png',
+      title: '💬 LINE登録',
+      lead: 'LINEで作業を記録するための登録です<br>読み取ったら、自分の名前を書き足して送ってください',
+      langs: 'Scan, lalu tambahkan nama Anda dan kirim<br>ស្កេន បន្ទាប់មកបន្ថែមឈ្មោះរបស់អ្នក ហើយផ្ញើ'
+        + '<div style="margin-top:14px;text-align:left;display:inline-block;font-size:15px;line-height:1.9;border-top:1px dashed #bbb;padding-top:10px;">'
+        + '<b>📝 送り方 / Cara kirim / របៀបផ្ញើ</b><br>'
+        + '▶ はじめ：<b>8:30 こかぶ 収穫 スタート</b>　(mulai / ចាប់ផ្តើម)<br>'
+        + '✅ おわり：<b>12:00 おわり</b>　(selesai / រួច)<br>'
+        + '🔁 次の作業：<b>13:00 草取り スタート</b>（前の作業は自動で終わり）<br>'
+        + '↩ まちがえた：<b>取り消し</b>　(batal / លុប)<br>'
+        + '❓ 使い方：<b>使い方</b>　(bantuan / ជំនួយ)<br>'
+        + '<span style="font-size:13px;color:#666;">時刻を書かないと、送った時刻で記録します / Tanpa jam = jam kirim / គ្មានម៉ោង = ម៉ោងផ្ញើ</span>'
+        + '</div>',
+    },
   };
-  let qrType = new URLSearchParams(window.location.search).get('type') === 'souko' ? 'souko' : 'menu';
+  // LINE公式アカウントのID（LINE Official Account Manager の「ベーシックID」。@から始まる）
+  const LINE_OA_ID = '';
+  let qrType = QR_TYPES[new URLSearchParams(window.location.search).get('type')] ? new URLSearchParams(window.location.search).get('type') : 'menu';
   let currentKey = null;
 
   function setQrType(type) {
@@ -158,11 +178,15 @@
     document.getElementById('sheetTitle').textContent = c.title;
     document.getElementById('sheetLead').innerHTML = c.lead;
     document.getElementById('sheetLangs').innerHTML = c.langs;
-    document.title = '村上農園 - ' + (type === 'souko' ? '在庫倉庫用QRコード' : 'スタッフ用QRコード');
+    document.title = '村上農園 - ' + ({ souko: '在庫倉庫用QRコード', line: 'LINE登録用QRコード' }[type] || 'スタッフ用QRコード');
     if (currentKey) renderQr(currentKey);
   }
 
   function startUrl(key) {
+    if (qrType === 'line') {
+      if (!LINE_OA_ID) return 'LINE公式アカウントのID（ベーシックID）がまだ設定されていません';
+      return `https://line.me/R/oaMessage/${encodeURIComponent(LINE_OA_ID)}/?${encodeURIComponent(`登録 ${key} `)}`;
+    }
     const url = new URL(QR_TYPES[qrType].page, window.location.href);
     url.searchParams.set('k', key);
     return url.toString();
