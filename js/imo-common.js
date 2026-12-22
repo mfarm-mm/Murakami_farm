@@ -5,7 +5,7 @@
 //     sign,                                        サイン（社員リストの呼び名）
 //     materials: [{ type, count, kg? }],           使用原料（入れ物×個数。鉄コン・フレコンは重さを直接入力）
 //     timeRows: [{ start, end, people }],          時間と人数
-//     produced: [{ kind, pack, count, kg? }],      出来高。kind＝通常／やり直し、pack＝'case'（15kg入り×ケース）／'half'（半端：重さを直接入力）
+//     produced: [{ kind, pack, caseKg, count, kg? }], 出来高。kind＝通常／やり直し、pack＝'case'（caseKg kg入り×ケース。caseKg がない古いデータは15kg）／'half'（半端：重さを直接入力）
 //     todayCondition,                              きょうのようす
 //   }
 
@@ -23,7 +23,8 @@ const IMO_MANUAL_WEIGHT_PACKAGES = ['鉄コン', 'フレコン'];
 const IMO_PACKAGE_UNIT_KG = { 'DB(20kg)': 20, 'DB(10kg)': 10, 'DB(5kg)': 5, 'コンテナ(20kg)': 20, 'ネット(20kg)': 20, 'ネット(10kg)': 10 };
 
 // ── 出来高 ──
-const IMO_CASE_KG = 15;                     // 1ケースの重さ
+const IMO_CASE_KG = 15;                     // 1ケースの重さの初期値（行ごとに変えられる。2026-12-22〜）
+const IMO_CASE_KG_CHOICES = [15, 10, 5];   // 「何kg入り」のすぐ選べる候補
 const IMO_PRODUCED_KINDS = ['通常', 'やり直し'];
 
 // 作業効率（使用原料kg / 人時）の目標。まだ決まっていない種類は null（目標なしで数字だけ出す）
@@ -57,7 +58,18 @@ function calcImoUsedKg(materials) {
 // 出来高1行の重さ(kg)
 function imoProducedRowKg(r) {
   if (r.pack === 'half') return r.kg === '' || r.kg == null ? null : parseFloat(r.kg);
-  return (parseInt(r.count, 10) || 0) * IMO_CASE_KG;
+  return (parseInt(r.count, 10) || 0) * imoCaseKg(r);
+}
+
+// ケース1つの重さ(kg)。入っていない古いデータは15kg
+function imoCaseKg(r) {
+  const v = parseFloat(r.caseKg);
+  return v > 0 ? v : IMO_CASE_KG;
+}
+
+// 出来高1行の書き方（例：15kg×20、半端 7.5kg）
+function imoProducedRowText(r) {
+  return r.pack === 'half' ? `半端 ${r.kg}kg` : `${imoCaseKg(r)}kg×${r.count}`;
 }
 
 // 戻り値：{ total, usual, redo, usualCases, missingWeight }
