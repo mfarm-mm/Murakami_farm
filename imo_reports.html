@@ -49,7 +49,7 @@
         <tr>
           <th class="l"><input type="checkbox" id="checkAll" onchange="document.querySelectorAll('.row-check').forEach(c => c.checked = this.checked)"></th>
           <th class="l">日付</th><th class="l">種類</th><th class="l">サイン</th>
-          <th>人数</th><th>人時</th><th>使用原料</th><th>出来高（通常）</th><th>やり直し</th><th>作業効率</th><th>歩留まり</th><th></th>
+          <th>人数</th><th>人時</th><th>使用原料</th><th>出来高（通常）</th><th>やり直し</th><th>作業効率<br>(原料kg/人時)</th><th>歩留まり</th><th></th>
         </tr>
       </thead>
       <tbody id="listBody"><tr><td colspan="12" class="l">読み込み中...</td></tr></tbody>
@@ -126,7 +126,7 @@
     const d = r.data || {};
     const mats = (d.materials ?? []).map(m => m.count !== undefined ? `${m.type}×${m.count}` : `${m.type} ${m.kg}kg`).join('、') || '—';
     const times = (d.timeRows ?? []).map(t => `${t.start}〜${t.end} ${t.people}人`).join('、') || '—';
-    const prod = (d.produced ?? []).map(p => `${p.kind === 'やり直し' ? '[やり直し] ' : ''}${p.pack === 'half' ? `半端 ${p.kg}kg` : `15kg×${p.count}`}`).join('、') || '—';
+    const prod = (d.produced ?? []).map(p => `${p.kind === 'やり直し' ? '[やり直し] ' : ''}${imoProducedRowText(p)}`).join('、') || '—';
     return `<b>使用原料</b>：${esc(mats)}<br><b>時間と人数</b>：${esc(times)}<br><b>出来高</b>：${esc(prod)}<br><b>きょうのようす</b>：${esc(d.todayCondition || '—')}`;
   }
 
@@ -155,7 +155,7 @@
         e.produced.redo || '', e.efficiency != null ? Math.round(e.efficiency * 10) / 10 : '', e.target ?? '', e.yieldPct != null ? Math.round(e.yieldPct) : '', d.todayCondition || '']);
       (d.materials ?? []).forEach(m => detail.push([r.date, r.kind, '使用原料', m.type, m.count ?? '', imoMaterialKg(m) ?? '']));
       (d.timeRows ?? []).forEach(t => detail.push([r.date, r.kind, '時間', `${t.start}〜${t.end}`, t.people, '']));
-      (d.produced ?? []).forEach(p => detail.push([r.date, r.kind, p.kind === 'やり直し' ? '出来高（やり直し）' : '出来高', p.pack === 'half' ? '半端' : `${IMO_CASE_KG}kg入り`, p.pack === 'half' ? '' : p.count, imoProducedRowKg(p) ?? '']));
+      (d.produced ?? []).forEach(p => detail.push([r.date, r.kind, p.kind === 'やり直し' ? '出来高（やり直し）' : '出来高', p.pack === 'half' ? '半端' : `${imoCaseKg(p)}kg入り`, p.pack === 'half' ? '' : p.count, imoProducedRowKg(p) ?? '']));
     });
     const wb = XLSX.utils.book_new();
     const ws1 = XLSX.utils.aoa_to_sheet(list);

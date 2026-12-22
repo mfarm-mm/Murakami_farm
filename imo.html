@@ -123,7 +123,7 @@
 
     <div class="section">
       <div class="section-title" id="prodTitle">出来高</div>
-      <div class="section-note" id="prodNote">15kg入り×ケース数。半端は重さ(kg)を入れる</div>
+      <div class="section-note" id="prodNote">何kg入り×ケース数。半端は重さ(kg)を入れる</div>
       <div id="prodRows"></div>
       <button type="button" class="btn-add" onclick="addProducedRow()" id="prodAdd">＋ 出来高を追加</button>
       <div class="total" id="prodTotal"></div>
@@ -162,6 +162,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js"></script>
 <script src="js/imo-common.js"></script>
+<datalist id="imoCaseKgList"></datalist>
 <script>
   // イモ日報の入力（スタッフ）。玉ねぎ日報と同じ流れ：日付 → イモの種類のカード → 入力 → 確認 → 保存 → 作業効率
   // 文言はスタッフが選んだ言語（staffLang）。日本語以外は「その言語 / 日本語」で併記（インドネシア語・クメール語はAI翻訳）
@@ -173,8 +174,8 @@
       count: '個', usedTotal: '使用原料の合計', missingWeight: '重さが入っていない行があります',
       time: '時間と作業人数', timeNote: '途中で人数が変わったら行を分ける（例：830 → 8:30）', timeAdd: '＋ 時間を追加',
       start: '開始', end: '終了', people: '人数', personHours: 'のべ作業時間', hoursUnit: '人時',
-      produced: '出来高', prodNote: '15kg入り×ケース数。半端は重さ(kg)を入れる', prodAdd: '＋ 出来高を追加',
-      usual: '通常', redo: 'やり直し', cases: 'ケース', half: '半端', caseLabel: '15kg入り', producedTotal: '出来高（通常）',
+      produced: '出来高', prodNote: '何kg入り×ケース数（15kg以外は数字を変える）。半端は重さ(kg)を入れる', prodAdd: '＋ 出来高を追加',
+      usual: '通常', redo: 'やり直し', cases: 'ケース', half: '半端', caseLabel: 'kg入り', producedTotal: '出来高（通常）', effBasis: '使用原料', effPer: 'のべ作業時間',
       condition: 'きょうのようす', save: '保存する', saving: '保存中...', confirmTitle: 'これで保存していいですか？', fixBack: '戻って直す',
       needSign: 'サインを選んでください', badTime: '時間の入力を確認してください（終了は開始より後）',
       saveFailed: '保存に失敗しました', loadFailed: '読み込みに失敗しました',
@@ -188,8 +189,8 @@
       count: 'buah', usedTotal: 'Total bahan baku', missingWeight: 'Ada baris tanpa berat',
       time: 'Waktu dan jumlah pekerja', timeNote: 'Jika jumlah orang berubah, pisahkan barisnya (contoh: 830 → 8:30)', timeAdd: '+ Tambah waktu',
       start: 'Mulai', end: 'Selesai', people: 'Orang', personHours: 'Total jam kerja', hoursUnit: 'orang-jam',
-      produced: 'Hasil', prodNote: 'Isi 15kg × jumlah kotak. Sisa: isi berat (kg)', prodAdd: '+ Tambah hasil',
-      usual: 'Biasa', redo: 'Ulang', cases: 'kotak', half: 'Sisa', caseLabel: 'Isi 15kg', producedTotal: 'Hasil (biasa)',
+      produced: 'Hasil', prodNote: 'Isi berapa kg × jumlah kotak (ubah angka jika bukan 15kg). Sisa: isi berat (kg)', prodAdd: '+ Tambah hasil',
+      usual: 'Biasa', redo: 'Ulang', cases: 'kotak', half: 'Sisa', caseLabel: 'kg', producedTotal: 'Hasil (biasa)', effBasis: 'Bahan baku', effPer: 'Total jam kerja',
       condition: 'Keadaan hari ini', save: 'Simpan', saving: 'Menyimpan...', confirmTitle: 'Simpan seperti ini?', fixBack: 'Kembali dan perbaiki',
       needSign: 'Silakan pilih tanda tangan', badTime: 'Periksa waktu (selesai harus setelah mulai)',
       saveFailed: 'Gagal menyimpan', loadFailed: 'Gagal memuat',
@@ -203,8 +204,8 @@
       count: 'ចំនួន', usedTotal: 'វត្ថុធាតុដើមសរុប', missingWeight: 'មានជួរដែលគ្មានទម្ងន់',
       time: 'ម៉ោង និងចំនួនកម្មករ', timeNote: 'បើចំនួនមនុស្សប្តូរ សូមបំបែកជួរ (ឧ. 830 → 8:30)', timeAdd: '+ បន្ថែមម៉ោង',
       start: 'ចាប់ផ្តើម', end: 'បញ្ចប់', people: 'មនុស្ស', personHours: 'ម៉ោងការងារសរុប', hoursUnit: 'មនុស្ស-ម៉ោង',
-      produced: 'ផលិតផល', prodNote: '15kg × ចំនួនប្រអប់។ សល់៖ បញ្ចូលទម្ងន់ (kg)', prodAdd: '+ បន្ថែមផលិតផល',
-      usual: 'ធម្មតា', redo: 'ធ្វើឡើងវិញ', cases: 'ប្រអប់', half: 'សល់', caseLabel: '15kg', producedTotal: 'ផលិតផល (ធម្មតា)',
+      produced: 'ផលិតផល', prodNote: 'ប៉ុន្មាន kg × ចំនួនប្រអប់ (ប្តូរលេខបើមិនមែន 15kg)។ សល់៖ បញ្ចូលទម្ងន់ (kg)', prodAdd: '+ បន្ថែមផលិតផល',
+      usual: 'ធម្មតា', redo: 'ធ្វើឡើងវិញ', cases: 'ប្រអប់', half: 'សល់', caseLabel: 'kg', producedTotal: 'ផលិតផល (ធម្មតា)', effBasis: 'វត្ថុធាតុដើម', effPer: 'ម៉ោងការងារសរុប',
       condition: 'ស្ថានភាពថ្ងៃនេះ', save: 'រក្សាទុក', saving: 'កំពុងរក្សាទុក...', confirmTitle: 'រក្សាទុកដូចនេះមែនទេ?', fixBack: 'ត្រឡប់ទៅកែ',
       needSign: 'សូមជ្រើសហត្ថលេខា', badTime: 'សូមពិនិត្យម៉ោង (បញ្ចប់ត្រូវក្រោយចាប់ផ្តើម)',
       saveFailed: 'រក្សាទុកមិនជោគជ័យ', loadFailed: 'ផ្ទុកមិនជោគជ័យ',
@@ -397,17 +398,19 @@
     return rows.some(r => (r.start && !ok(r.start)) || (r.end && !ok(r.end)) || (r.start && r.end && r.end <= r.start));
   }
 
-  // 出来高の行：通常／やり直し、15kg入り×ケース／半端（重さ）
-  function addProducedRow(r = { kind: '通常', pack: 'case', count: '' }) {
+  // 出来高の行：通常／やり直し、◯kg入り×ケース（初期値15kg。数字を変えられる）／半端（重さ）
+  function addProducedRow(r = { kind: '通常', pack: 'case', caseKg: IMO_CASE_KG, count: '' }) {
     const row = document.createElement('div');
     row.className = 'row prod-row';
     row.dataset.kind = r.kind || '通常';
     row.dataset.pack = r.pack || 'case';
     row.innerHTML = `
       <div class="seg"><button type="button" class="k-usual">${esc(t('usual').split(' / ')[0])}</button><button type="button" class="k-redo redo">${esc(t('redo').split(' / ')[0])}</button></div>
-      <div class="seg"><button type="button" class="p-case">15kg</button><button type="button" class="p-half">${esc(t('half').split(' / ')[0])}</button></div>
+      <div class="seg"><button type="button" class="p-case">${esc(t('cases').split(' / ')[0])}</button><button type="button" class="p-half">${esc(t('half').split(' / ')[0])}</button></div>
       <button type="button" class="btn-remove" style="margin-left:auto;" onclick="this.closest('.row').remove(); recalc()">×</button>
       <div class="p-amount">
+        <input type="number" inputmode="decimal" min="0" step="0.1" class="w70 p-casekg" value="${esc(imoCaseKg(r))}" list="imoCaseKgList" oninput="recalc()">
+        <span class="unit p-casekg-unit">${esc(t('caseLabel').split(' / ')[0])} ×</span>
         <input type="number" inputmode="numeric" min="0" class="grow p-count" value="${esc(r.count ?? '')}" oninput="recalc()">
         <span class="unit p-count-unit">${t('cases').split(' / ')[0]}</span>
         <input type="number" inputmode="decimal" min="0" step="0.1" class="grow p-kg" value="${esc(r.kg ?? '')}" placeholder="kg" oninput="recalc()">
@@ -427,13 +430,13 @@
     row.querySelector('.k-redo').classList.toggle('on', row.dataset.kind === 'やり直し');
     row.querySelector('.p-case').classList.toggle('on', !half);
     row.querySelector('.p-half').classList.toggle('on', half);
-    ['.p-count', '.p-count-unit'].forEach(s => row.querySelector(s).classList.toggle('hidden', half));
+    ['.p-casekg', '.p-casekg-unit', '.p-count', '.p-count-unit'].forEach(s => row.querySelector(s).classList.toggle('hidden', half));
     ['.p-kg', '.p-kg-unit'].forEach(s => row.querySelector(s).classList.toggle('hidden', !half));
   }
   function collectProduced() {
     return [...document.querySelectorAll('.prod-row')].map(r => r.dataset.pack === 'half'
       ? { kind: r.dataset.kind, pack: 'half', kg: r.querySelector('.p-kg').value }
-      : { kind: r.dataset.kind, pack: 'case', count: r.querySelector('.p-count').value })
+      : { kind: r.dataset.kind, pack: 'case', caseKg: parseFloat(r.querySelector('.p-casekg').value) || IMO_CASE_KG, count: r.querySelector('.p-count').value })
       .filter(r => (r.pack === 'half' ? r.kg !== '' : r.count !== ''));
   }
 
@@ -455,7 +458,7 @@
     mt.textContent = `${t('usedTotal')}：${used.kg}kg${used.missingWeight ? `（${t('missingWeight')}）` : ''}`;
     mt.classList.toggle('warn', used.missingWeight);
     document.getElementById('timeTotal').textContent = `${t('personHours')}：${ph} ${t('hoursUnit')}`;
-    document.getElementById('prodTotal').textContent = `${t('producedTotal')}：${prod.usual}kg（15kg×${prod.usualCases}${prod.usual - prod.usualCases * IMO_CASE_KG > 0 ? ` ＋ ${imoRoundKg(prod.usual - prod.usualCases * IMO_CASE_KG)}kg` : ''}）${prod.redo ? ` ／ ${t('redo')} ${prod.redo}kg` : ''}`;
+    document.getElementById('prodTotal').textContent = `${t('producedTotal')}：${prod.usual}kg${prod.usualCases ? `（${prod.usualCases}${t('cases').split(' / ')[0]}）` : ''}${prod.redo ? ` ／ ${t('redo')} ${prod.redo}kg` : ''}`;
   }
 
   // ── 3. 確認 → 保存 ──
@@ -471,7 +474,7 @@
       line(t('sign'), esc(d.sign)),
       line(t('materials'), d.materials.map(m => esc(m.count !== undefined ? `${m.type}×${m.count}` : `${m.type} ${m.kg}kg`)).join('<br>') + `<br>＝ ${e.used}kg`),
       line(t('time'), d.timeRows.map(r => `${esc(r.start)}〜${esc(r.end)} ${esc(r.people)}人`).join('<br>') + `<br>＝ ${e.personHours} ${t('hoursUnit')}`),
-      line(t('produced'), d.produced.map(r => `${r.kind === 'やり直し' ? `[${esc(t('redo').split(' / ')[0])}] ` : ''}${r.pack === 'half' ? `${esc(r.kg)}kg` : `15kg×${esc(r.count)}`}`).join('<br>') + `<br>＝ ${e.produced.usual}kg`),
+      line(t('produced'), d.produced.map(r => `${r.kind === 'やり直し' ? `[${esc(t('redo').split(' / ')[0])}] ` : ''}${esc(imoProducedRowText(r))}`).join('<br>') + `<br>＝ ${e.produced.usual}kg`),
       d.todayCondition ? line(t('condition'), esc(d.todayCondition)) : '',
     ].join('');
     document.getElementById('confirmModal').classList.remove('hidden');
@@ -507,6 +510,7 @@
         <div style="font-size:18px;font-weight:900;margin-bottom:6px;">${head}</div>
         <div class="eff-sub">${esc(editKind)}：${t('efficiency')}</div>
         <div class="eff-big">${effText} <span style="font-size:15px;">${t('effUnit')}</span></div>
+        <div class="eff-sub">＝ ${t('effBasis')} ${e.used}kg ÷ ${t('effPer')} ${e.personHours} ${t('hoursUnit')}</div>
         ${e.target != null ? `<div class="eff-sub">${t('target')}：${e.target} ${t('effUnit')}</div>` : ''}
         ${e.yieldPct != null ? `<div class="eff-sub">${t('yieldLabel')}：${Math.round(e.yieldPct)}%</div>` : ''}
       </div>`;
@@ -514,6 +518,7 @@
   }
 
   (async () => {
+    document.getElementById('imoCaseKgList').innerHTML = IMO_CASE_KG_CHOICES.map(v => `<option value="${v}">`).join('');
     applyText();
     currentProfile = await requireAuth();
     if (!currentProfile) return;
