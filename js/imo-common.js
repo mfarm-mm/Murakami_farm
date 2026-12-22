@@ -27,8 +27,25 @@ const IMO_CASE_KG = 15;                     // 1ケースの重さの初期値�
 const IMO_CASE_KG_CHOICES = [15, 10, 5];   // 「何kg入り」のすぐ選べる候補
 const IMO_PRODUCED_KINDS = ['通常', 'やり直し'];
 
-// 作業効率（使用原料kg / 人時）の目標。まだ決まっていない種類は null（目標なしで数字だけ出す）
-const IMO_EFFICIENCY_TARGETS = { 'じゃがいも': null, 'さつまいも': null, 'さといも': null };
+// ── 加工日報の作物（2026-12-22〜。イモ日報と同じ画面を ?crop= で切り替えて使う） ──
+// 入力：imo.html?crop=ninjin、レポート：imo_reports.html?crop=ninjin（crop がなければイモ）
+// テーブルは作物ごとに別（中身の形はどれも同じ）。種類（kinds）は玉ねぎ日報の出荷先カードに当たる分け方
+const NIPPO_CROPS = {
+  imo:    { title: 'イモ日報',     icon: '🍠', table: 'imo_reports',    kinds: IMO_KINDS,
+            titles: { id: 'Laporan Ubi', km: 'របាយការណ៍ដំឡូង' } },
+  ninjin: { title: 'ニンジン日報', icon: '🥕', table: 'ninjin_reports', kinds: [{ kind: 'にんじん', icon: '🥕' }],
+            titles: { id: 'Laporan Wortel', km: 'របាយការណ៍ការ៉ុត' } },
+  kuri:   { title: '栗日報',       icon: '🌰', table: 'kuri_reports',   kinds: [{ kind: '栗', icon: '🌰' }],
+            titles: { id: 'Laporan Kastanye', km: 'របាយការណ៍គ្រាប់ចេសណាត់' } },
+};
+const NIPPO_CROP_KEY = (() => {
+  const k = new URLSearchParams(location.search).get('crop');
+  return NIPPO_CROPS[k] ? k : 'imo';
+})();
+const NIPPO = NIPPO_CROPS[NIPPO_CROP_KEY];
+
+// 作業効率（使用原料kg / 人時）の目標（種類ごと）。まだ決まっていない種類は null（目標なしで数字だけ出す）
+const IMO_EFFICIENCY_TARGETS = { 'じゃがいも': null, 'さつまいも': null, 'さといも': null, 'にんじん': null, '栗': null };
 
 function imoRoundKg(kg) {
   return Math.round(kg * 10) / 10;

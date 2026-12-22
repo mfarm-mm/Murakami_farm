@@ -801,3 +801,11 @@ Edge Function（サービスロール）専用のテーブル。クライアン�
   - 初期データ：お客様の紙の収支表（こかぶ）。取引先名・単価を含むので公開リポジトリには入れず、リポジトリの外の `村上農園_作物別収益_初期データ.sql` で入れる。計算結果（経費合計・所得・所得率・1袋あたり）が紙の表と一致することを確認
 - DB：`migration_2026-12-23_crop_schedule.sql`（`crop_plan_items`・`crop_sowing_records` はログイン済みなら閲覧可・編集は管理者、`crop_profit_models` は管理者だけ）
 - 今後：スタッフ画面や LINE への予定の通知、収支表の農薬の「回」から消毒の予定を作る、作物別の実績（出荷・日報の時間）から収支の実績を出す
+## ニンジン日報・栗日報（2026-12-22追加）
+
+- お客様の依頼（2026-12-22）：イモ日報と同じく、人参や栗の日報も作ってほしい
+- 画面はイモ日報と共通にし、`?crop=` で作物を切り替える：入力 `imo.html?crop=ninjin`／`imo.html?crop=kuri`、レポート `imo_reports.html?crop=ninjin`／`?crop=kuri`（crop なしはイモ）。作物の設定は `js/imo-common.js` の `NIPPO_CROPS`（見出し・アイコン・テーブル・種類）
+- テーブルは作物ごとに別：`ninjin_reports`、`kuri_reports`（中身・RLS は `imo_reports` と同じ。`migration_2026-12-22_ninjin_kuri_reports.sql`）
+- 種類（カード）は仮に1つずつ（にんじん／栗）。分けたい場合は `NIPPO_CROPS` の kinds に足す
+- スタッフメニューの「ニンジン日報」「栗日報」（これまで準備中）をこの画面につなぎ、管理画面ホームにレポートのカードを追加
+- 関連ファイル：`imo.html`、`imo_reports.html`、`js/imo-common.js`、`staff.html`、`admin.html`、`migration_2026-12-22_ninjin_kuri_reports.sql`

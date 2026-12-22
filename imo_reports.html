@@ -33,7 +33,7 @@
 <body>
 <header>
   <a class="btn-back" id="backLink" href="imo.html">← 戻る</a>
-  <span class="header-title">🍠 イモ日報レポート</span>
+  <span class="header-title" id="pageTitle">🍠 イモ日報レポート</span>
 </header>
 <main>
   <div class="filters">
@@ -78,13 +78,13 @@
     const from = document.getElementById('fromDate').value;
     const to = document.getElementById('toDate').value;
     const kind = document.getElementById('kindFilter').value;
-    let q = supabaseClient.from('imo_reports').select('id, date, kind, data, updated_at').order('date', { ascending: false });
+    let q = supabaseClient.from(NIPPO.table).select('id, date, kind, data, updated_at').order('date', { ascending: false });
     if (from) q = q.gte('date', from);
     if (to) q = q.lte('date', to);
     if (kind) q = q.eq('kind', kind);
     const { data, error } = await q;
     if (error) { console.error(error); alert('データの取得に失敗しました\n' + (error.message || '')); return; }
-    const order = Object.fromEntries(IMO_KINDS.map((k, i) => [k.kind, i]));
+    const order = Object.fromEntries(NIPPO.kinds.map((k, i) => [k.kind, i]));
     rows = (data ?? []).sort((a, b) => a.date === b.date ? (order[a.kind] ?? 99) - (order[b.kind] ?? 99) : (a.date < b.date ? 1 : -1));
     renderList();
   }
@@ -164,7 +164,7 @@
     ws2['!cols'] = [12, 10, 16, 16, 8, 8].map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws1, '一覧');
     XLSX.utils.book_append_sheet(wb, ws2, '明細');
-    XLSX.writeFile(wb, `イモ日報_${sel[0].date}_${sel[sel.length - 1].date}.xlsx`);
+    XLSX.writeFile(wb, `${NIPPO.title}_${sel[0].date}_${sel[sel.length - 1].date}.xlsx`);
   }
 
   async function deleteSelected() {
@@ -173,20 +173,23 @@
     if (!confirm(`${sel.length}件の日報を削除しますか？\nこの操作は取り消せません。`)) return;
     const btn = document.getElementById('deleteBtn');
     btn.disabled = true;
-    const { error } = await supabaseClient.from('imo_reports').delete().in('id', sel.map(r => r.id));
+    const { error } = await supabaseClient.from(NIPPO.table).delete().in('id', sel.map(r => r.id));
     btn.disabled = false;
     if (error) { console.error(error); alert('削除に失敗しました'); return; }
     await loadList();
   }
 
   (async () => {
+    document.getElementById('pageTitle').textContent = `${NIPPO.icon} ${NIPPO.title}レポート`;
+    document.title = `村上農園 - ${NIPPO.title}レポート`;
+    document.getElementById('backLink').href = `imo.html?crop=${NIPPO_CROP_KEY}`;
     const profile = await requireAuth();
     if (!profile) return;
     if (profile.role !== 'staff' && profile.role !== 'admin') { window.location.href = roleHomePage(profile.role); return; }
     isAdmin = profile.role === 'admin';
     if (isAdmin) document.getElementById('backLink').href = 'admin.html';
     else document.getElementById('adminActions').style.display = 'none';
-    document.getElementById('kindFilter').innerHTML += IMO_KINDS.map(k => `<option>${esc(k.kind)}</option>`).join('');
+    document.getElementById('kindFilter').innerHTML += NIPPO.kinds.map(k => `<option>${esc(k.kind)}</option>`).join('');
     document.getElementById('fromDate').value = imoAddDaysIso(imoTodayIso(), -30);
     document.getElementById('toDate').value = imoTodayIso();
     await loadList();
