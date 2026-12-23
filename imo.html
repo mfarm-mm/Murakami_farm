@@ -214,6 +214,10 @@
     },
   };
   let uiLang = localStorage.getItem('staffLang') || 'ja';
+  // 作物ごとの見出し（イモ日報・ニンジン日報・栗日報）
+  I18N.ja.title = NIPPO.title; I18N.ja.reports = `${NIPPO.title}レポート`;
+  I18N.id.title = NIPPO.titles.id; I18N.id.reports = NIPPO.titles.id;
+  I18N.km.title = NIPPO.titles.km; I18N.km.reports = NIPPO.titles.km;
   function t(key) {
     const ja = I18N.ja[key];
     const d = I18N[uiLang];
@@ -224,7 +228,7 @@
 
   function applyText() {
     const set = (id, key, prefix = '') => { const el = document.getElementById(id); if (el) el.textContent = prefix + t(key); };
-    set('backLink', 'back', '← '); set('pageTitle', 'title', '🍠 '); set('dateLabel', 'date'); set('reportsLink', 'reports', '📊 ');
+    set('backLink', 'back', '← '); set('pageTitle', 'title', `${NIPPO.icon} `); document.title = `村上農園 - ${NIPPO.title}`; set('dateLabel', 'date'); set('reportsLink', 'reports', '📊 ');
     set('signTitle', 'sign'); set('matTitle', 'materials'); set('matNote', 'matNote'); set('matAdd', 'matAdd');
     set('timeTitle', 'time'); set('timeNote', 'timeNote'); set('timeAdd', 'timeAdd'); set('thStart', 'start'); set('thEnd', 'end'); set('thPeople', 'people');
     set('prodTitle', 'produced'); set('prodNote', 'prodNote'); set('prodAdd', 'prodAdd'); set('condTitle', 'condition');
@@ -240,12 +244,12 @@
   async function refreshMenu() {
     const selected = document.getElementById('imoDate').value || imoTodayIso();
     const from = imoAddDaysIso(imoTodayIso(), -6);
-    const { data, error } = await supabaseClient.from('imo_reports').select('date, kind, data')
+    const { data, error } = await supabaseClient.from(NIPPO.table).select('date, kind, data')
       .gte('date', selected < from ? selected : from);
     if (error) { console.error(error); alert(t('loadFailed') + '\n' + (error.message || '')); return; }
     byDateKind = Object.fromEntries((data ?? []).map(r => [`${r.date}|${r.kind}`, r.data]));
 
-    document.getElementById('kindCards').innerHTML = IMO_KINDS.map((k, i) => {
+    document.getElementById('kindCards').innerHTML = NIPPO.kinds.map((k, i) => {
       const filled = imoFilled(byDateKind[`${selected}|${k.kind}`]);
       return `
         <button type="button" class="kind-card ${filled ? 'filled' : ''}" onclick="openEdit('${selected}', ${i})">
@@ -256,14 +260,14 @@
     }).join('');
 
     const days = Array.from({ length: 7 }, (_, i) => imoAddDaysIso(imoTodayIso(), -i));
-    const n = IMO_KINDS.length;
+    const n = NIPPO.kinds.length;
     document.getElementById('history').innerHTML = `
       <div class="history-title">${t('historyTitle')}</div>
-      <div class="history-row head" style="--n:${n}"><span></span>${IMO_KINDS.map(k => `<span>${k.icon}${esc(k.kind)}</span>`).join('')}</div>
+      <div class="history-row head" style="--n:${n}"><span></span>${NIPPO.kinds.map(k => `<span>${k.icon}${esc(k.kind)}</span>`).join('')}</div>
       ${days.map(d => `
         <div class="history-row ${d === selected ? 'selected' : ''}" style="--n:${n}">
           <span>${imoFormatDateJa(d)}</span>
-          ${IMO_KINDS.map((k, i) => {
+          ${NIPPO.kinds.map((k, i) => {
             const filled = imoFilled(byDateKind[`${d}|${k.kind}`]);
             return `<button type="button" class="history-cell ${filled ? 'filled' : ''}" onclick="openEdit('${d}', ${i})">${filled ? '✅' : '—'}</button>`;
           }).join('')}
@@ -284,10 +288,10 @@
   // ── 2. 入力 ──
   async function openEdit(dateStr, ki) {
     editDate = dateStr;
-    editKind = IMO_KINDS[ki].kind;
+    editKind = NIPPO.kinds[ki].kind;
     document.getElementById('imoDate').value = dateStr;
     const d = byDateKind[`${dateStr}|${editKind}`] || {};
-    document.getElementById('editTitle').textContent = `${IMO_KINDS[ki].icon} ${editKind}`;
+    document.getElementById('editTitle').textContent = `${NIPPO.kinds[ki].icon} ${editKind}`;
     document.getElementById('editDate').textContent = imoFormatDateJa(dateStr);
     await loadSignStaff();
     initSignPicker(d.sign);
@@ -488,7 +492,7 @@
     const btn = document.getElementById('confirmSave');
     btn.disabled = true;
     btn.textContent = t('saving');
-    const { error } = await supabaseClient.from('imo_reports').upsert({
+    const { error } = await supabaseClient.from(NIPPO.table).upsert({
       date: editDate, kind: editKind, data: pendingData,
       updated_by: currentProfile.id, updated_at: new Date().toISOString(),
     }, { onConflict: 'date,kind' });
@@ -527,6 +531,7 @@
       applyText();
       document.getElementById('backLink').href = 'admin.html';
     }
+    document.getElementById('reportsLink').href = `imo_reports.html?crop=${NIPPO_CROP_KEY}`;
     document.getElementById('imoDate').value = imoTodayIso();
     await refreshMenu();
   })();
