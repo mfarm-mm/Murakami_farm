@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - 作物別収益</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f7f0;
+      min-height: 100vh;
+      padding-bottom: 40px;
+      color: #222;
+    }
+
+    header {
+      background: #2e5c28;
+      color: #fff;
+      padding: 13px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-back {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .header-title { font-size: 17px; font-weight: 800; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 16px 12px; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+
+    .section-title { font-size: 15px; font-weight: 800; color: #245b85; margin-bottom: 10px; }
+    .section-lead { font-size: 12px; color: #667; line-height: 1.6; margin: -4px 0 10px; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    input[type="text"], input[type="number"], select, textarea {
+      padding: 7px 9px;
+      border: 1.5px solid #c8e0c4;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      max-width: 100%;
+    }
+    input[type="number"] { width: 92px; text-align: right; }
+    input.w-name { width: 150px; }
+    input.w-s { width: 70px; }
+    textarea { width: 100%; min-height: 46px; }
+
+    .btn {
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1.5px solid #c8e0c4;
+      background: #fff;
+      color: #2e5c28;
+    }
+    .btn:hover { background: #f1f8f0; }
+    .btn.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+    .btn.primary:hover { background: #276b2b; }
+    .btn.danger { color: #c62828; border-color: #f0c4c4; }
+    .btn.small { padding: 4px 9px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn-x { border: none; background: none; color: #c62828; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+
+    .msg { font-size: 13px; color: #667; padding: 6px 2px; }
+    .msg.error { color: #c62828; font-weight: 700; }
+    .hidden { display: none !important; }
+
+    .model-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .model-tabs button {
+      padding: 8px 14px; border-radius: 20px; border: 1.5px solid #c8e0c4; background: #fff;
+      font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; color: #2e5c28;
+    }
+    .model-tabs button.active { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+
+    .grid-basic { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .grid-basic label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #555; }
+    .grid-basic label input { width: 100%; text-align: left; }
+    .grid-basic label input[type="number"] { text-align: right; }
+    .grid-basic label.wide { grid-column: 1 / -1; }
+    .hint { font-size: 11px; color: #889; font-weight: 600; }
+
+    /* ── まとめ ── */
+    .summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tile { border-radius: 10px; padding: 10px 12px; background: #f6faf6; border: 1.5px solid #e3eee1; }
+    .tile .t-label { font-size: 11px; color: #667; font-weight: 700; }
+    .tile .t-value { font-size: 20px; font-weight: 800; margin-top: 2px; color: #1a3d17; }
+    .tile .t-sub { font-size: 11px; color: #889; margin-top: 2px; }
+    .tile.income { background: #fffbe6; border-color: #f3dc8a; }
+    .tile.income.minus { background: #fff1f1; border-color: #f0b4b4; }
+    .tile.income.minus .t-value { color: #c62828; }
+
+    .breakdown { margin-top: 12px; }
+    .bd-row { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; }
+    .bd-name { width: 76px; flex-shrink: 0; font-weight: 700; color: #444; }
+    .bd-bar { flex: 1; height: 14px; background: #eef3ee; border-radius: 7px; overflow: hidden; }
+    .bd-bar i { display: block; height: 100%; border-radius: 7px; }
+    .bd-val { width: 140px; text-align: right; flex-shrink: 0; color: #444; white-space: nowrap; }
+
+    /* ── 明細 ── */
+    .tbl-wrap { overflow-x: auto; }
+    table.lines { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+    table.lines th { text-align: left; color: #667; font-size: 11px; font-weight: 700; padding: 6px 4px; border-bottom: 1.5px solid #e3eee1; white-space: nowrap; }
+    table.lines td { padding: 5px 4px; border-bottom: 1px solid #eef3ee; vertical-align: middle; }
+    table.lines td.amount { text-align: right; font-weight: 800; white-space: nowrap; }
+    table.lines td.calc { font-size: 11px; color: #778; white-space: nowrap; }
+    table.lines tr.group-head td { background: #f4f9f3; font-weight: 800; color: #2e5c28; font-size: 12px; }
+    table.lines tr.group-total td { font-weight: 800; color: #444; border-bottom: 1.5px solid #e3eee1; }
+    .param { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #667; margin-right: 6px; white-space: nowrap; }
+    .param input { width: 74px; padding: 5px 6px; font-size: 13px; }
+    .round-chip { display: inline-block; min-width: 22px; text-align: center; border-radius: 10px; background: #e3f0fb; color: #1e5f99; font-weight: 800; font-size: 11px; padding: 1px 6px; }
+
+    table.sens { border-collapse: collapse; font-size: 12px; }
+    table.sens th, table.sens td { padding: 6px 8px; border: 1px solid #e3eee1; text-align: right; white-space: nowrap; }
+    table.sens th { background: #f4f9f3; color: #445; }
+    table.sens td.base { outline: 2.5px solid #2e7d32; outline-offset: -2px; font-weight: 800; }
+    table.sens td.minus { color: #c62828; background: #fff6f6; }
+
+    table.compare { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 680px; }
+    table.compare th, table.compare td { padding: 7px 6px; border-bottom: 1px solid #eef3ee; text-align: right; white-space: nowrap; }
+    table.compare th { color: #667; font-size: 11px; font-weight: 700; border-bottom: 1.5px solid #e3eee1; }
+    table.compare td:first-child, table.compare th:first-child { text-align: left; font-weight: 800; }
+    table.compare tr.current td { background: #f4f9f3; }
+
+    .spray-list { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .spray-list div { display: flex; gap: 8px; align-items: baseline; }
+
+    .save-bar {
+      position: sticky; bottom: 0; z-index: 50; background: #fffbe6; border-top: 2px solid #f3dc8a;
+      padding: 10px 16px; display: flex; align-items: center; gap: 10px; justify-content: center;
+      font-size: 13px; font-weight: 700; color: #7a5b00;
+    }
+
+    @media (max-width: 600px) {
+      main { padding: 12px 10px; }
+      .card { padding: 12px; }
+      .bd-val { width: 110px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="btn-back" href="admin.html">← メニュー</a>
+  <div class="header-title">🌾 作物別収益</div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="row" style="justify-content: space-between;">
+      <div class="model-tabs" id="modelTabs"></div>
+      <div class="row">
+        <button class="btn small" onclick="copyModel()">📋 これをもとに新しく作る</button>
+        <button class="btn small" onclick="newModel()">＋ 空から作る</button>
+      </div>
+    </div>
+    <div id="loadMsg" class="msg">読み込み中…</div>
+  </section>
+
+  <div id="editor" class="hidden">
+    <!-- まとめ -->
+    <section class="card">
+      <div class="section-title" id="sumTitle">📊 10aあたりの収支</div>
+      <div class="summary" id="summary"></div>
+      <div class="breakdown" id="breakdown"></div>
+    </section>
+
+    <!-- 基本 -->
+    <section class="card">
+      <div class="section-title">🧾 売上と基本の条件（10aあたり）</div>
+      <div class="grid-basic">
+        <label>作物<input type="text" id="bCrop" oninput="setBasic('crop', this.value)"></label>
+        <label>名前（出荷先など）<input type="text" id="bName" oninput="setBasic('name', this.value)"></label>
+        <label>売る単位<input type="text" id="bUnit" oninput="setData('unit', this.value)" placeholder="袋／玉／kg"></label>
+        <label>10aあたりの数量<input type="number" id="bQty" min="0" step="1" oninput="setData('qty', num(this.value))">
+          <span class="hint" id="qtyHint"></span></label>
+        <label>単価（円）<input type="number" id="bPrice" min="0" step="0.1" oninput="setData('price', num(this.value))"></label>
+        <label>時給（円/時間）<input type="number" id="bWage" min="0" step="10" oninput="setData('wage', num(this.value))">
+          <span class="hint">作業時間にかける人件費</span></label>
+        <label class="wide">メモ<textarea id="bMemo" oninput="setData('memo', this.value)"></textarea></label>
+      </div>
+    </section>
+
+    <!-- 資材・種子・肥料・農薬 -->
+    <section class="card">
+      <div class="section-title">📦 資材・種子・肥料・農薬（10aあたり）</div>
+      <p class="section-lead">
+        数字を変えると、すぐに上の収支に反映されます（保存するまでデータベースは変わりません）。<br>
+        農薬は「容量・値段・倍率・散布量」から、必要量（散布量×1000÷倍率）と金額を出します。「回」が同じ農薬は、1回の散布で混ぜるものです。
+      </p>
+      <div class="tbl-wrap"><table class="lines" id="linesTable"></table></div>
+      <div class="row" style="margin-top: 10px;">
+        <span class="hint">行を追加：</span>
+        <button class="btn small" onclick="addLine('per_unit')">＋ 1単位あたりの資材（袋など）</button>
+        <button class="btn small" onclick="addLine('per_pack')">＋ 箱など（何単位で1つ）</button>
+        <button class="btn small" onclick="addLine('usage')">＋ 種子・肥料・粒剤（使用量）</button>
+        <button class="btn small" onclick="addLine('spray')">＋ 農薬（薄めて散布）</button>
+        <button class="btn small" onclick="addLine('fixed')">＋ 金額を直接</button>
+      </div>
+    </section>
+
+    <!-- 作業時間 -->
+    <section class="card">
+      <div class="section-title">⏱️ 作業時間（10aあたり）</div>
+      <p class="section-lead">「時間を直接」は10aあたりの時間。「人数×時間÷量」は、ためしに測った作業（例：6人で0.8時間に739袋）から、10aあたりの数量に合わせて計算します（小数は切り上げ）。</p>
+      <div class="tbl-wrap"><table class="lines" id="laborTable"></table></div>
+      <div class="row" style="margin-top: 10px;">
+        <span class="hint">行を追加：</span>
+        <button class="btn small" onclick="addLabor('fixed')">＋ 時間を直接</button>
+        <button class="btn small" onclick="addLabor('rate')">＋ 人数×時間÷量</button>
+      </div>
+    </section>
+
+    <!-- 散布の回数 -->
+    <section class="card">
+      <div class="section-title">💧 農薬の散布（この表の組み合わせ）</div>
+      <div id="sprayList" class="spray-list"></div>
+      <p class="section-lead" style="margin-top: 8px;">散布の時期は「年間スケジュール」に「消毒」として入れると、近づいたときにメニューに出ます。</p>
+    </section>
+
+    <!-- 感度 -->
+    <section class="card">
+      <div class="section-title">🔍 単価と収量が変わったら（所得・10aあたり）</div>
+      <p class="section-lead">緑の枠が今の条件です。収量が変わると、袋代・箱代と、量に合わせた作業時間も変わる計算です。</p>
+      <div class="tbl-wrap"><table class="sens" id="sensTable"></table></div>
+    </section>
+
+    <!-- 削除 -->
+    <section class="card">
+      <div class="row" style="justify-content: space-between;">
+        <span class="hint">この収支表を消すときは →</span>
+        <button class="btn small danger" onclick="deleteModel()">この収支表を削除</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 比較 -->
+  <section class="card" id="compareCard">
+    <div class="section-title">⚖️ 作物どうしの比較（10aあたり）</div>
+    <p class="section-lead">「1時間あたりの稼ぎ」は、人件費を払う前のもうけ（売上−資材など）を作業時間で割ったものです。時給より低いと、働いた分の人件費が出ていない計算になります。</p>
+    <div class="tbl-wrap"><table class="compare" id="compareTable"></table></div>
+  </section>
+</main>
+
+<div class="save-bar hidden" id="saveBar">
+  変更があります
+  <button class="btn primary" id="btnSave" onclick="saveModel()">保存する</button>
+  <button class="btn" onclick="discardChanges()">元に戻す</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+  // 作物ごとの10aあたりの収支（売上・資材・種子・肥料・農薬・作業時間）を計算する管理者専用ページ。
+  // 収支表は crop_profit_models（1つの収支表＝data の JSON 1つ）。初期データはお客様の紙の収支表（公開リポジトリの外のSQLで入れる）。
+  // 丸め方は紙の表に合わせる：農薬の金額・量に合わせた作業時間は切り上げ、使用量の金額は四捨五入、箱は切り上げ
+  const GROUPS = ['資材', '種子', '肥料', '農薬', 'その他'];
+  const GROUP_COLORS = { '資材': '#8d6e63', '種子': '#7cb342', '肥料': '#a1887f', '農薬': '#1e88e5', 'その他': '#9e9e9e', '人件費': '#ef6c00' };
+  const TYPE_LABEL = { per_unit: '1単位あたり', per_pack: '箱など', usage: '使用量', spray: '農薬（散布）', fixed: '金額を直接' };
+  const TYPE_GROUP = { per_unit: '資材', per_pack: '資材', usage: '肥料', spray: '農薬', fixed: 'その他' };
+
+  let models = [];        // DBの内容
+  let currentId = null;
+  let draft = null;       // 編集中のコピー { id, crop, name, data }
+  let dirty = false;
+  let sowings = [];       // 実績の収量（参考表示）
+
+  const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const yen = n => `${Math.round(n).toLocaleString()}円`;
+  const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  // ── 計算 ──
+  // 小数の誤差（602.0000001 など）で1つ多く切り上げないようにする
+  const ceil = x => Math.ceil(x - 1e-9);
+  // 資材の1行の金額（qty＝10aあたりの数量）
+  function lineAmount(l, qty) {
+    switch (l.type) {
+      case 'per_unit': return num(l.price) * qty;
+      case 'per_pack': return num(l.per_pack) > 0 ? ceil(qty / num(l.per_pack)) * num(l.price) : 0;
+      case 'usage':    return num(l.pack_size) > 0 ? Math.round(num(l.use) / num(l.pack_size) * num(l.pack_price)) : 0;
+      case 'spray': {
+        const need = sprayNeed(l);
+        return num(l.size) > 0 ? ceil(need / num(l.size) * num(l.pack_price)) : 0;
+      }
+      case 'fixed':    return num(l.amount);
+      default: return 0;
+    }
+  }
+  function sprayNeed(l) { return num(l.rate) > 0 ? num(l.water) * 1000 / num(l.rate) : 0; }   // cc（g）
+
+  function laborHours(w, qty) {
+    if (w.type === 'rate') return num(w.per) > 0 ? ceil(num(w.people) * num(w.hours) / num(w.per) * qty) : 0;
+    return num(w.hours);
+  }
+
+  function compute(d, over = {}) {
+    const qty = over.qty ?? num(d.qty);
+    const price = over.price ?? num(d.price);
+    const wage = num(d.wage);
+    const sales = qty * price;
+    const groups = {};
+    (d.lines || []).forEach(l => { groups[l.group || 'その他'] = (groups[l.group || 'その他'] || 0) + lineAmount(l, qty); });
+    const material = Object.values(groups).reduce((a, b) => a + b, 0);
+    const hours = (d.labor || []).reduce((a, w) => a + laborHours(w, qty), 0);
+    const laborCost = hours * wage;
+    const cost = material + laborCost;
+    const income = sales - cost;
+    return {
+      qty, price, sales, groups, material, hours, laborCost, cost, income,
+      rate: sales ? income / sales : 0,
+      costPerUnit: qty ? cost / qty : 0,
+      incomePerUnit: qty ? income / qty : 0,
+      perHour: hours ? (sales - material) / hours : 0,     // 人件費を払う前のもうけ ÷ 作業時間
+    };
+  }
+
+  // ── 読み込み ──
+  async function load() {
+    const [m, s] = await Promise.all([
+      supabaseClient.from('crop_profit_models').select('*').order('sort_order').order('name'),
+      supabaseClient.from('crop_sowing_records').select('crop, area_m2, total_qty, unit, harvest_end'),
+    ]);
+    if (m.error) {
+      const notReady = /crop_profit_models|does not exist|schema cache/.test(m.error.message || '');
+      document.getElementById('loadMsg').innerHTML = `<span class="msg error">${notReady ? 'データベースの準備ができていません（migration_2026-12-23_crop_schedule.sql を実行してください）' : '読み込みに失敗しました：' + esc(m.error.message)}</span>`;
+      return false;
+    }
+    models = m.data ?? [];
+    sowings = s.data ?? [];
+    return true;
+  }
+
+  function selectModel(id) {
+    if (dirty && !confirm('保存していない変更があります。捨てて切り替えますか？')) return;
+    const m = models.find(x => x.id === id);
+    currentId = m ? m.id : null;
+    draft = m ? clone({ id: m.id, crop: m.crop, name: m.name, data: m.data || {} }) : null;
+    setDirty(false);
+    renderAll();
+  }
+
+  function renderTabs() {
+    document.getElementById('modelTabs').innerHTML = models.map(m =>
+      `<button class="${m.id === currentId ? 'active' : ''}" onclick="selectModel('${m.id}')">${esc(m.name)}</button>`).join('') +
+      (draft && !draft.id ? `<button class="active">${esc(draft.name || '（新しい収支表）')}</button>` : '');
+    document.getElementById('loadMsg').classList.toggle('hidden', models.length > 0 || !!draft);
+    if (!models.length && !draft) document.getElementById('loadMsg').textContent = '収支表がまだありません。「＋ 空から作る」から作れます。';
+  }
+
+  function renderAll() {
+    renderTabs();
+    document.getElementById('editor').classList.toggle('hidden', !draft);
+    if (draft) {
+      renderBasic();
+      renderLines();
+      renderLabor();
+      renderResults();
+    }
+    renderCompare();
+  }
+
+  function renderBasic() {
+    const d = draft.data;
+    document.getElementById('bCrop').value = draft.crop || '';
+    document.getElementById('bName').value = draft.name || '';
+    document.getElementById('bUnit').value = d.unit || '';
+    document.getElementById('bQty').value = d.qty ?? '';
+    document.getElementById('bPrice').value = d.price ?? '';
+    document.getElementById('bWage').value = d.wage ?? '';
+    document.getElementById('bMemo').value = d.memo || '';
+    renderQtyHint();
+  }
+
+  // 作付けの実績（こかぶなど）があれば、10aあたりの実績の収量を参考に出す
+  function renderQtyHint() {
+    const rows = sowings.filter(s => s.crop === draft.crop && s.total_qty && s.area_m2 && s.harvest_end);
+    const el = document.getElementById('qtyHint');
+    if (!rows.length) { el.textContent = ''; return; }
+    const per10a = rows.map(s => Number(s.total_qty) / Number(s.area_m2) * 1000);
+    const a = per10a.reduce((x, y) => x + y, 0) / per10a.length;
+    el.textContent = `参考：作付けの実績は平均 ${fmt(a)}${rows[0].unit}/10a（${rows.length}件・単位に注意）`;
+  }
+
+  // ── 明細（資材など） ──
+  function paramInput(i, key, label, unit = '', step = 'any') {
+    const l = draft.data.lines[i];
+    return `<span class="param">${label}<input type="number" step="${step}" value="${esc(l[key] ?? '')}" oninput="setLine(${i}, '${key}', num(this.value))">${unit}</span>`;
+  }
+
+  function lineCalcText(l, qty) {
+    switch (l.type) {
+      case 'per_unit': return `${fmt(l.price, 2)}円 × ${fmt(qty)}`;
+      case 'per_pack': return `${fmt(ceil(qty / (num(l.per_pack) || 1)))}個 × ${fmt(l.price)}円`;
+      case 'usage':    return `${fmt(l.use, 2)}${esc(l.use_unit || '')} ÷ ${fmt(l.pack_size, 2)} × ${fmt(l.pack_price)}円`;
+      case 'spray':    return `必要量 ${fmt(sprayNeed(l), 1)}cc`;
+      default: return '';
+    }
+  }
+
+  function renderLines() {
+    const d = draft.data;
+    d.lines ??= [];
+    const qty = num(d.qty);
+    let html = '<tr><th>名前</th><th>分類</th><th>条件</th><th>計算</th><th style="text-align:right;">金額</th><th></th></tr>';
+    GROUPS.forEach(g => {
+      const idx = d.lines.map((l, i) => i).filter(i => (d.lines[i].group || 'その他') === g);
+      if (!idx.length) return;
+      html += `<tr class="group-head"><td colspan="6">${g}</td></tr>`;
+      let total = 0;
+      idx.forEach(i => {
+        const l = d.lines[i];
+        const amt = lineAmount(l, qty);
+        total += amt;
+        let params = '';
+        if (l.type === 'per_unit') params = paramInput(i, 'price', '単価', '円/' + esc(d.unit || '単位'));
+        else if (l.type === 'per_pack') params = paramInput(i, 'price', '単価', '円') + paramInput(i, 'per_pack', '1つに', esc(d.unit || '単位'));
+        else if (l.type === 'usage') params = paramInput(i, 'use', '使用量') +
+          `<span class="param"><input type="text" class="w-s" value="${esc(l.use_unit || '')}" placeholder="kg" oninput="setLine(${i}, 'use_unit', this.value)">/10a</span>` +
+          paramInput(i, 'pack_price', '値段', '円') + paramInput(i, 'pack_size', '包装', esc(l.use_unit || ''));
+        else if (l.type === 'spray') params = paramInput(i, 'size', '容量', 'cc') + paramInput(i, 'pack_price', '値段', '円') +
+          paramInput(i, 'rate', '倍率', '倍') + paramInput(i, 'water', '散布量', 'L') + paramInput(i, 'round', '回', '', 1);
+        else params = paramInput(i, 'amount', '金額', '円');
+        html += `<tr>
+          <td><input type="text" class="w-name" value="${esc(l.name || '')}" oninput="setLine(${i}, 'name', this.value)">${l.memo ? `<div class="hint">${esc(l.memo)}</div>` : ''}</td>
+          <td><select onchange="setLine(${i}, 'group', this.value, true)">${GROUPS.map(x => `<option${x === g ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
+          <td>${params}</td>
+          <td class="calc" id="calc-${i}">${lineCalcText(l, qty)}</td>
+          <td class="amount" id="amt-${i}">${yen(amt)}</td>
+          <td><button class="btn-x" title="この行を消す" onclick="removeLine(${i})">✕</button></td>
+        </tr>`;
+      });
+      html += `<tr class="group-total"><td colspan="4" style="text-align:right;">${g} 計</td><td class="amount" id="gt-${g}">${yen(total)}</td><td></td></tr>`;
+    });
+    document.getElementById('linesTable').innerHTML = html;
+  }
+
+  function renderLabor() {
+    const d = draft.data;
+    d.labor ??= [];
+    const qty = num(d.qty);
+    let total = 0;
+    let html = '<tr><th>作業</th><th>条件</th><th>計算</th><th style="text-align:right;">時間/10a</th><th style="text-align:right;">人件費</th><th></th></tr>';
+    d.labor.forEach((w, i) => {
+      const h = laborHours(w, qty);
+      total += h;
+      const p = (key, label, unit, step = 'any') =>
+        `<span class="param">${label}<input type="number" step="${step}" value="${esc(w[key] ?? '')}" oninput="setLabor(${i}, '${key}', num(this.value))">${unit}</span>`;
+      const params = w.type === 'rate'
+        ? p('people', '', '人で') + p('hours', '', '時間に') + p('per', '', esc(d.unit || '単位'))
+        : p('hours', '', '時間/10a');
+      const calc = w.type === 'rate' ? `${fmt(w.people)}人×${fmt(w.hours, 2)}時間÷${fmt(w.per)}×${fmt(qty)}` : '';
+      html += `<tr>
+        <td><input type="text" class="w-name" value="${esc(w.name || '')}" oninput="setLabor(${i}, 'name', this.value)"></td>
+        <td>${params}</td><td class="calc" id="lcalc-${i}">${calc}</td>
+        <td class="amount" id="lh-${i}">${fmt(h, 2)}時間</td>
+        <td class="amount" id="lc-${i}">${yen(h * num(d.wage))}</td>
+        <td><button class="btn-x" title="この行を消す" onclick="removeLabor(${i})">✕</button></td>
+      </tr>`;
+    });
+    html += `<tr class="group-total"><td colspan="3" style="text-align:right;">作業時間 計</td><td class="amount" id="lh-total">${fmt(total, 2)}時間</td><td class="amount" id="lc-total">${yen(total * num(d.wage))}</td><td></td></tr>`;
+    document.getElementById('laborTable').innerHTML = html;
+  }
+
+  function renderResults() {
+    const d = draft.data;
+    const r = compute(d);
+    const unit = d.unit || '単位';
+    document.getElementById('sumTitle').textContent = `📊 ${draft.name || ''} — 10aあたりの収支`;
+    document.getElementById('summary').innerHTML = `
+      <div class="tile"><div class="t-label">売上</div><div class="t-value">${yen(r.sales)}</div><div class="t-sub">${fmt(r.qty)}${esc(unit)} × ${fmt(r.price, 2)}円</div></div>
+      <div class="tile"><div class="t-label">資材・種子・肥料・農薬</div><div class="t-value">${yen(r.material)}</div><div class="t-sub">売上の ${r.sales ? fmt(r.material / r.sales * 100, 1) : 0}%</div></div>
+      <div class="tile"><div class="t-label">人件費</div><div class="t-value">${yen(r.laborCost)}</div><div class="t-sub">${fmt(r.hours, 2)}時間 × ${fmt(d.wage)}円・売上の ${r.sales ? fmt(r.laborCost / r.sales * 100, 1) : 0}%</div></div>
+      <div class="tile"><div class="t-label">経費合計</div><div class="t-value">${yen(r.cost)}</div><div class="t-sub">1${esc(unit)}あたり ${fmt(r.costPerUnit, 1)}円</div></div>
+      <div class="tile income${r.income < 0 ? ' minus' : ''}"><div class="t-label">所得</div><div class="t-value">${yen(r.income)}</div><div class="t-sub">1${esc(unit)}あたり ${fmt(r.incomePerUnit, 1)}円</div></div>
+      <div class="tile income${r.income < 0 ? ' minus' : ''}"><div class="t-label">所得率</div><div class="t-value">${fmt(r.rate * 100, 1)}%</div><div class="t-sub">1時間あたりの稼ぎ ${yen(r.perHour)}</div></div>`;
+
+    const parts = [...GROUPS.filter(g => r.groups[g]).map(g => [g, r.groups[g]]), ['人件費', r.laborCost]];
+    const max = Math.max(r.sales, r.cost, 1);
+    document.getElementById('breakdown').innerHTML =
+      `<div class="bd-row"><span class="bd-name">売上</span><span class="bd-bar"><i style="width:${r.sales / max * 100}%;background:#2e7d32"></i></span><span class="bd-val">${yen(r.sales)}</span></div>` +
+      parts.map(([g, v]) => `<div class="bd-row"><span class="bd-name">${g}</span><span class="bd-bar"><i style="width:${v / max * 100}%;background:${GROUP_COLORS[g]}"></i></span><span class="bd-val">${yen(v)}（${r.cost ? fmt(v / r.cost * 100, 1) : 0}%）</span></div>`).join('');
+
+    renderSpray();
+    renderSens();
+  }
+
+  function renderSpray() {
+    const lines = (draft.data.lines || []).filter(l => l.type === 'spray');
+    const el = document.getElementById('sprayList');
+    if (!lines.length) { el.innerHTML = '<div class="msg">この収支表には散布する農薬がありません。</div>'; return; }
+    const rounds = {};
+    lines.forEach(l => { (rounds[num(l.round) || 0] ??= []).push(l); });
+    const keys = Object.keys(rounds).map(Number).sort((a, b) => a - b);
+    const qty = num(draft.data.qty);
+    el.innerHTML = keys.map(k => {
+      const ls = rounds[k];
+      const total = ls.reduce((a, l) => a + lineAmount(l, qty), 0);
+      return `<div><span class="round-chip">${k ? k + '回目' : '回の指定なし'}</span>
+        <span>${ls.map(l => `<b>${esc(l.name)}</b> ${fmt(l.rate)}倍`).join(' ＋ ')}</span>
+        <span class="hint">散布量 ${fmt(ls[0].water)}L/10a・${yen(total)}</span></div>`;
+    }).join('') + `<div class="hint">合計 ${keys.filter(k => k).length}回</div>`;
+  }
+
+  function renderSens() {
+    const d = draft.data;
+    const p0 = num(d.price), q0 = num(d.qty);
+    const step = p0 >= 100 ? 10 : p0 >= 20 ? 5 : 1;
+    const prices = [-2, -1, 0, 1, 2].map(k => p0 + k * step).filter(p => p >= 0);
+    const ratios = [0.8, 0.9, 1, 1.1, 1.2];
+    let html = `<tr><th>収量 ＼ 単価</th>${prices.map(p => `<th>${fmt(p, 2)}円</th>`).join('')}</tr>`;
+    ratios.forEach(rt => {
+      const q = Math.round(q0 * rt);
+      html += `<tr><th>${fmt(q)}${esc(d.unit || '')}（${Math.round(rt * 100)}%）</th>`;
+      prices.forEach(p => {
+        const r = compute(d, { qty: q, price: p });
+        html += `<td class="${p === p0 && rt === 1 ? 'base' : ''} ${r.income < 0 ? 'minus' : ''}">${fmt(r.income)}</td>`;
+      });
+      html += '</tr>';
+    });
+    document.getElementById('sensTable').innerHTML = html;
+  }
+
+  function renderCompare() {
+    const list = models.map(m => (m.id === currentId && draft ? { ...m, crop: draft.crop, name: draft.name, data: draft.data } : m));
+    if (draft && !draft.id) list.push({ id: null, ...draft });
+    const t = document.getElementById('compareTable');
+    if (!list.length) { t.innerHTML = '<tr><td class="msg">収支表がまだありません。</td></tr>'; return; }
+    t.innerHTML = '<tr><th>収支表</th><th>売上</th><th>資材など</th><th>人件費</th><th>所得</th><th>所得率</th><th>作業時間</th><th>1時間あたりの稼ぎ</th></tr>' +
+      list.map(m => {
+        const r = compute(m.data || {});
+        return `<tr class="${m.id === currentId ? 'current' : ''}">
+          <td>${esc(m.name)}</td><td>${yen(r.sales)}</td><td>${yen(r.material)}</td><td>${yen(r.laborCost)}</td>
+          <td style="font-weight:800;color:${r.income < 0 ? '#c62828' : '#1a3d17'}">${yen(r.income)}</td>
+          <td>${fmt(r.rate * 100, 1)}%</td><td>${fmt(r.hours, 1)}時間</td><td>${yen(r.perHour)}</td></tr>`;
+      }).join('');
+  }
+
+  // ── 編集 ──
+  function setDirty(v) {
+    dirty = v;
+    document.getElementById('saveBar').classList.toggle('hidden', !v);
+  }
+
+  // 入力中の欄を作り直すとカーソルが外れるので、表は作り直さず数字のセルだけ書き換える
+  function refreshNumbers() {
+    renderResults();
+    renderCompare();
+    const d = draft.data, qty = num(d.qty);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const gt = {};
+    (d.lines || []).forEach((l, i) => {
+      const a = lineAmount(l, qty);
+      gt[l.group || 'その他'] = (gt[l.group || 'その他'] || 0) + a;
+      set(`amt-${i}`, yen(a));
+      set(`calc-${i}`, lineCalcText(l, qty));
+    });
+    Object.entries(gt).forEach(([g, v]) => set(`gt-${g}`, yen(v)));
+    let total = 0;
+    (d.labor || []).forEach((w, i) => {
+      const h = laborHours(w, qty);
+      total += h;
+      set(`lh-${i}`, `${fmt(h, 2)}時間`);
+      set(`lc-${i}`, yen(h * num(d.wage)));
+      if (w.type === 'rate') set(`lcalc-${i}`, `${fmt(w.people)}人×${fmt(w.hours, 2)}時間÷${fmt(w.per)}×${fmt(qty)}`);
+    });
+    set('lh-total', `${fmt(total, 2)}時間`);
+    set('lc-total', yen(total * num(d.wage)));
+  }
+
+  function setBasic(key, v) { draft[key] = v; setDirty(true); if (key === 'crop') renderQtyHint(); renderTabs(); refreshNumbers(); }
+  function setData(key, v) {
+    draft.data[key] = v;
+    setDirty(true);
+    // 単位は表の中の文字（円/袋 など）にも出るので、表を作り直す（入力欄は表の外なのでカーソルは外れない）
+    if (key === 'unit') { renderLines(); renderLabor(); }
+    refreshNumbers();
+  }
+  function setLine(i, key, v, rerender = false) {
+    draft.data.lines[i][key] = v;
+    setDirty(true);
+    if (rerender) renderLines();
+    refreshNumbers();
+  }
+  function setLabor(i, key, v) {
+    draft.data.labor[i][key] = v;
+    setDirty(true);
+    refreshNumbers();
+  }
+
+  function addLine(type) {
+    const base = { group: TYPE_GROUP[type], name: '', type };
+    const defaults = {
+      per_unit: { price: 0 }, per_pack: { price: 0, per_pack: 20 },
+      usage: { use: 0, use_unit: 'kg', pack_price: 0, pack_size: 20 },
+      spray: { size: 500, pack_price: 0, rate: 1000, water: 150, round: 1 },
+      fixed: { amount: 0 },
+    };
+    draft.data.lines.push({ ...base, ...defaults[type] });
+    setDirty(true);
+    renderLines();
+    refreshNumbers();
+  }
+  function removeLine(i) {
+    if (!confirm(`「${draft.data.lines[i].name || '（名前なし）'}」の行を消しますか？`)) return;
+    draft.data.lines.splice(i, 1);
+    setDirty(true);
+    renderLines();
+    refreshNumbers();
+  }
+  function addLabor(type) {
+    draft.data.labor.push(type === 'rate' ? { name: '', type, people: 1, hours: 1, per: 100 } : { name: '', type, hours: 0 });
+    setDirty(true);
+    renderLabor();
+    refreshNumbers();
+  }
+  function removeLabor(i) {
+    if (!confirm(`「${draft.data.labor[i].name || '（名前なし）'}」の行を消しますか？`)) return;
+    draft.data.labor.splice(i, 1);
+    setDirty(true);
+    renderLabor();
+    refreshNumbers();
+  }
+
+  function newModel() {
+    if (dirty && !confirm('保存していない変更があります。捨てて新しく作りますか？')) return;
+    currentId = null;
+    draft = { id: null, crop: '', name: '新しい収支表', data: { unit: '袋', qty: 0, price: 0, wage: 3000, memo: '', lines: [], labor: [] } };
+    setDirty(true);
+    renderAll();
+  }
+
+  function copyModel() {
+    if (!draft) return newModel();
+    if (dirty && draft.id && !confirm('保存していない変更も含めてコピーします。よろしいですか？')) return;
+    currentId = null;
+    draft = { id: null, crop: draft.crop, name: `${draft.name}（コピー）`, data: clone(draft.data) };
+    setDirty(true);
+    renderAll();
+  }
+
+  async function saveModel() {
+    if (!draft.crop?.trim() || !draft.name?.trim()) { alert('作物と名前を入れてください'); return; }
+    const btn = document.getElementById('btnSave');
+    btn.disabled = true;
+    const row = { crop: draft.crop.trim(), name: draft.name.trim(), data: draft.data, updated_at: new Date().toISOString() };
+    let res;
+    if (draft.id) res = await supabaseClient.from('crop_profit_models').update(row).eq('id', draft.id).select().single();
+    else res = await supabaseClient.from('crop_profit_models').insert({ ...row, sort_order: models.length + 1 }).select().single();
+    btn.disabled = false;
+    if (res.error) { alert('保存できませんでした：' + res.error.message); return; }
+    await load();
+    setDirty(false);
+    currentId = res.data.id;
+    draft = clone({ id: res.data.id, crop: res.data.crop, name: res.data.name, data: res.data.data });
+    renderAll();
+  }
+
+  function discardChanges() {
+    if (!confirm('変更を捨てて、保存されている内容に戻しますか？')) return;
+    setDirty(false);
+    const id = currentId || models[0]?.id || null;
+    currentId = null;
+    draft = null;
+    if (id) selectModel(id); else renderAll();
+  }
+
+  async function deleteModel() {
+    if (!draft) return;
+    if (!draft.id) { setDirty(false); draft = null; selectModel(models[0]?.id); return; }
+    if (!confirm(`「${draft.name}」を削除しますか？元に戻せません。`)) return;
+    const { error } = await supabaseClient.from('crop_profit_models').delete().eq('id', draft.id);
+    if (error) { alert('削除できませんでした：' + error.message); return; }
+    setDirty(false);
+    await load();
+    currentId = null; draft = null;
+    if (models[0]) selectModel(models[0].id); else renderAll();
+  }
+
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ── 初期化 ──
+  (async () => {
+    const profile = await requireAuth('admin');
+    if (!profile) return;
+    if (!(await load())) return;
+    if (models[0]) selectModel(models[0].id); else renderAll();
+  })();
+</script>
+</body>
+</html>

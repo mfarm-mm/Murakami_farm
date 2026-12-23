@@ -128,6 +128,15 @@
     .home-card-desc { font-size: 12px; color: #667; line-height: 1.5; }
 
     /* 準備中のカード（まだ中身がない機能） */
+    .plan-remind {
+      display: block; text-decoration: none; color: #5a3d00;
+      background: #fff8ec; border: 1.5px solid #f3c98b; border-radius: 12px;
+      padding: 10px 14px; margin: 4px 0 16px; font-size: 13px; line-height: 1.7;
+    }
+    .plan-remind.hidden { display: none; }
+    .plan-remind b { font-size: 14px; }
+    .plan-remind .pr-when { color: #b26a00; font-weight: 800; margin-left: 6px; }
+    .plan-remind .pr-when.over { color: #c62828; }
     .home-card.soon { background: #f7f9f7; border-style: dashed; color: #8a9a88; }
     .home-card.soon:hover { transform: none; box-shadow: 0 1px 6px rgba(0,0,0,0.06); border-color: #dce9dc; }
     .home-card.soon .home-card-icon { opacity: 0.55; }
@@ -920,6 +929,8 @@
 <!-- ── メニュー（ログイン直後の画面） ── -->
 <div id="tab-home" class="tab-content active">
   <div class="container">
+    <!-- 年間スケジュールの近日の予定（schedule.html と同じ条件。なければ出さない） -->
+    <a class="plan-remind hidden" id="planRemind" href="schedule.html"></a>
     <div class="home-heading">メニュー</div>
     <div class="home-grid">
       <button type="button" class="home-card" onclick="showTab('nippo')">
@@ -966,6 +977,16 @@
         <span class="home-card-icon">📦</span>
         <span class="home-card-title">在庫管理</span>
         <span class="home-card-desc">農薬などの在庫・入出庫・棚卸</span>
+      </a>
+      <a class="home-card" href="schedule.html">
+        <span class="home-card-icon">📅</span>
+        <span class="home-card-title">年間スケジュール</span>
+        <span class="home-card-desc">作物ごとの播種・消毒・収穫の予定と実績</span>
+      </a>
+      <a class="home-card" href="crop_profit.html">
+        <span class="home-card-icon">🌾</span>
+        <span class="home-card-title">作物別収益</span>
+        <span class="home-card-desc">10aあたりの売上・経費・所得を比べる</span>
       </a>
     </div>
   </div>
@@ -3576,6 +3597,43 @@
     }, next - now);
   }
 
+  // ── 年間スケジュールの近日の予定（メニューの上に出す） ──
+  // 条件は schedule.html の isRemindTarget と同じ：済みでない予定のうち、「何日前から知らせるか」に入ったもの・
+  // 始まって7日以内のもの・10日以内の短い予定で終わって14日以内のもの（済みにし忘れ）
+  async function loadPlanRemind() {
+    const box = document.getElementById('planRemind');
+    const today = new Date(`${getToday()}T00:00:00`);
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const add = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+    const days = (a, b) => Math.round((a - b) / 86400000);
+    const { data, error } = await supabaseClient.from('crop_plan_items')
+      .select('crop, kind, title, start_date, end_date, remind_days')
+      .is('done_at', null)
+      .lte('start_date', iso(add(60)))
+      .gte('end_date', iso(add(-30)))
+      .order('start_date');
+    if (error || !data) return;   // まだテーブルがないときなどは何も出さない
+    const items = data.filter(p => {
+      const s = new Date(`${p.start_date}T00:00:00`), e = new Date(`${p.end_date}T00:00:00`);
+      if (s > today) return days(s, today) <= p.remind_days;
+      if (e >= today) return days(today, s) <= 7;
+      return days(e, s) < 10 && days(today, e) <= 14;
+    });
+    if (!items.length) { box.classList.add('hidden'); return; }
+    const icons = { '播種': '🌱', '定植': '🌿', '開花': '🌼', '消毒': '💧', '収穫': '🧺' };
+    const lines = items.slice(0, 5).map(p => {
+      const s = new Date(`${p.start_date}T00:00:00`), e = new Date(`${p.end_date}T00:00:00`);
+      let when, cls = '';
+      if (e < today) { when = `${days(today, e)}日過ぎています`; cls = ' over'; }
+      else if (s <= today) when = '始まっています';
+      else when = days(s, today) === 1 ? 'あした' : `あと${days(s, today)}日`;
+      return `<div>${icons[p.kind] || '📌'} ${escHtml(p.crop)} ${escHtml(p.kind)}${p.title ? '（' + escHtml(p.title) + '）' : ''}`
+        + ` ${s.getMonth() + 1}/${s.getDate()}${p.end_date !== p.start_date ? '〜' + (e.getMonth() + 1) + '/' + e.getDate() : ''}<span class="pr-when${cls}">${when}</span></div>`;
+    });
+    box.innerHTML = `<b>🔔 近日の予定</b>${lines.join('')}${items.length > 5 ? `<div>…ほか${items.length - 5}件</div>` : ''}`;
+    box.classList.remove('hidden');
+  }
+
   // ── 初期化 ───────────────────────────────────────────────
   (async () => {
     currentProfile = await requireAuth('admin');
@@ -3607,6 +3665,8 @@
     await loadTasks();
 
     scheduleAutoReload();
+
+    loadPlanRemind();
 
     // リロード時はURLの#の画面を復元。ブラウザの戻る/進むでも切り替える
     const initialTab = location.hash.slice(1);

@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>村上農園 - 年間スケジュール</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f7f0;
+      min-height: 100vh;
+      padding-bottom: 40px;
+      color: #222;
+    }
+
+    header {
+      background: #2e5c28;
+      color: #fff;
+      padding: 13px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-back {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .header-title { font-size: 17px; font-weight: 800; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 16px 12px; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+
+    .section-title { font-size: 15px; font-weight: 800; color: #245b85; margin-bottom: 10px; }
+    .section-lead { font-size: 12px; color: #667; line-height: 1.6; margin: -4px 0 10px; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .row + .row { margin-top: 8px; }
+
+    input[type="date"], input[type="text"], input[type="number"], select, textarea {
+      padding: 8px 10px;
+      border: 1.5px solid #c8e0c4;
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      max-width: 100%;
+    }
+    textarea { width: 100%; min-height: 54px; }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      border: 1.5px solid #c8e0c4;
+      background: #fff;
+      color: #2e5c28;
+    }
+    .btn:hover { background: #f1f8f0; }
+    .btn.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+    .btn.primary:hover { background: #276b2b; }
+    .btn.danger { color: #c62828; border-color: #f0c4c4; }
+    .btn.small { padding: 5px 10px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+
+    .period-label { font-size: 12px; font-weight: 700; color: #555; }
+    .year-label { font-size: 20px; font-weight: 800; color: #1a3d17; min-width: 84px; text-align: center; }
+
+    .msg { font-size: 13px; color: #667; padding: 8px 2px; }
+    .msg.error { color: #c62828; font-weight: 700; }
+    .hidden { display: none !important; }
+
+    /* ── 近日の予定 ── */
+    .remind-list { display: flex; flex-direction: column; gap: 8px; }
+    .remind-item {
+      display: flex; align-items: center; gap: 10px;
+      border: 1.5px solid #e3eee1; border-radius: 10px; padding: 9px 12px;
+      background: #fbfdfb;
+    }
+    .remind-item.now { border-color: #f3c98b; background: #fff8ec; }
+    .remind-item.over { border-color: #f0b4b4; background: #fff4f4; }
+    .remind-icon { font-size: 22px; flex-shrink: 0; }
+    .remind-body { flex: 1; min-width: 0; }
+    .remind-title { font-size: 14px; font-weight: 800; }
+    .remind-sub { font-size: 12px; color: #667; margin-top: 2px; }
+    .remind-when { font-size: 12px; font-weight: 800; color: #b26a00; white-space: nowrap; }
+    .remind-item.over .remind-when { color: #c62828; }
+
+    /* ── 年間カレンダー ── */
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: #444; margin-bottom: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+
+    .cal-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e3eee1; border-radius: 10px; }
+    table.cal { border-collapse: collapse; table-layout: fixed; min-width: 1000px; width: 100%; font-size: 12px; }
+    table.cal th, table.cal td { border-right: 1px solid #eef3ee; height: 24px; padding: 0; }
+    table.cal col.c-label { width: 112px; }
+    table.cal thead th { background: #f4f9f3; color: #335; font-weight: 800; text-align: center; position: sticky; top: 0; }
+    table.cal thead tr.jun th { font-weight: 600; color: #889; font-size: 10px; }
+    table.cal th.month-sep, table.cal td.month-sep { border-left: 1.5px solid #d6e4d4; }
+    table.cal td.today-col { background: rgba(255, 193, 7, 0.13); }
+    table.cal th.today-col { background: #ffe9a8; }
+    table.cal .label {
+      position: sticky; left: 0; z-index: 2; background: #fff;
+      text-align: left; padding: 0 8px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-right: 1.5px solid #d6e4d4;
+    }
+    table.cal thead .label { background: #f4f9f3; z-index: 3; }
+    table.cal tr.crop-first td { border-top: 2px solid #d6e4d4; }
+    table.cal .label .sub { font-weight: 600; color: #889; font-size: 11px; }
+    .bar {
+      display: block; height: 20px; line-height: 20px; margin: 2px 1px; border-radius: 5px;
+      color: #fff; font-size: 11px; font-weight: 800; padding: 0 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    }
+    .bar.done { opacity: 0.55; }
+    .bar:hover { filter: brightness(1.08); }
+    td.act { text-align: center; font-size: 12px; line-height: 1; cursor: default; }
+    td.act .dot { display: inline-block; min-width: 14px; }
+    tr.act-row .label { color: #667; font-weight: 700; }
+
+    /* ── 一覧 ── */
+    table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.list th { text-align: left; color: #667; font-size: 12px; font-weight: 700; padding: 6px; border-bottom: 1.5px solid #e3eee1; }
+    table.list td { padding: 7px 6px; border-bottom: 1px solid #eef3ee; vertical-align: top; }
+    table.list tr.done td { color: #99a; }
+    .kind-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .list-wrap { overflow-x: auto; }
+
+    /* ── 入力フォーム ── */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #555; }
+    .form-grid label.wide { grid-column: 1 / -1; }
+    .kind-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kind-buttons button { padding: 7px 10px; border-radius: 8px; border: 1.5px solid #c8e0c4; background: #fff; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
+    .kind-buttons button.active { color: #fff; border-color: transparent; }
+
+    /* ── 逆算 ── */
+    .calc-result { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f3f8ff; border: 1.5px solid #cfe0f5; font-size: 14px; line-height: 1.7; }
+    .calc-result b { color: #1a4f8a; font-size: 16px; }
+    .note-small { font-size: 11px; color: #889; margin-top: 6px; line-height: 1.6; }
+
+    details > summary { cursor: pointer; font-weight: 800; color: #245b85; font-size: 14px; }
+    details[open] > summary { margin-bottom: 10px; }
+
+    @media (max-width: 600px) {
+      main { padding: 12px 10px; }
+      .card { padding: 12px; }
+      table.cal col.c-label { width: 84px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="btn-back" href="admin.html">← メニュー</a>
+  <div class="header-title">📅 年間スケジュール</div>
+</header>
+
+<main>
+  <!-- 近日の予定 -->
+  <section class="card">
+    <div class="section-title">🔔 近日の予定</div>
+    <p class="section-lead">「何日前から知らせるか」に入った予定と、始まって1週間以内の予定です。終わったら「済み」を押してください。管理画面のメニューにも出ます。</p>
+    <div id="remindList" class="remind-list"><div class="msg">読み込み中…</div></div>
+  </section>
+
+  <!-- 年間カレンダー -->
+  <section class="card">
+    <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+      <div class="row">
+        <button class="btn small" onclick="shiftYear(-1)">◀ 前の年</button>
+        <div class="year-label" id="yearLabel"></div>
+        <button class="btn small" onclick="shiftYear(1)">次の年 ▶</button>
+      </div>
+      <div class="row">
+        <button class="btn small" onclick="copyFromLastYear()" id="btnCopy">📋 前の年の予定をコピー</button>
+        <button class="btn small primary" onclick="openForm()">＋ 予定を追加</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="cal-wrap"><table class="cal" id="calTable"></table></div>
+    <p class="note-small">
+      上の段（色の帯）が<b>予定</b>、「実績」の段が実際の記録です。実績は、作業日報（種まき・定植・交配・消毒・収穫）、作付けの実績（播種日・収穫期間）、在庫管理の農薬の出庫から作っています。
+      帯を押すと予定を直せます。月は上旬（1〜10日）・中旬（11〜20日）・下旬（21日〜）に分けています。
+    </p>
+  </section>
+
+  <!-- 予定の入力 -->
+  <section class="card hidden" id="formCard">
+    <div class="section-title" id="formTitle">＋ 予定を追加</div>
+    <div class="form-grid">
+      <label>作物
+        <input type="text" id="fCrop" list="cropList" placeholder="こかぶ／メロン など">
+        <datalist id="cropList"></datalist>
+      </label>
+      <label class="wide">種類
+        <div class="kind-buttons" id="fKindButtons"></div>
+      </label>
+      <label>名前（任意）
+        <input type="text" id="fTitle" placeholder="1作目／秋／ランマン＋カスケード など">
+      </label>
+      <label>はじまり
+        <input type="date" id="fStart" onchange="onStartChange()">
+      </label>
+      <label>おわり
+        <input type="date" id="fEnd">
+      </label>
+      <label>場所（任意）
+        <input type="text" id="fPlace" placeholder="ハウス#74／露地 など">
+      </label>
+      <label>何日前から知らせるか
+        <input type="number" id="fRemind" min="0" max="60" value="7">
+      </label>
+      <label class="wide">メモ
+        <textarea id="fNote" placeholder="品種・使う農薬・注意することなど"></textarea>
+      </label>
+    </div>
+    <div class="row" style="margin-top: 12px;">
+      <button class="btn primary" id="btnSave" onclick="savePlan()">保存</button>
+      <button class="btn" onclick="closeForm()">やめる</button>
+      <button class="btn danger hidden" id="btnDelete" onclick="deletePlan()">削除</button>
+      <button class="btn hidden" id="btnToggleDone" onclick="toggleDoneFromForm()">済みにする</button>
+    </div>
+    <div class="msg error hidden" id="formError"></div>
+  </section>
+
+  <!-- 実績から逆算 -->
+  <section class="card">
+    <div class="section-title">🧮 実績から逆算する</div>
+    <p class="section-lead">作付けの実績（播いた日・収穫が始まった日）から、「いつ播けばいつ採れるか」を出します。</p>
+    <div class="row">
+      <span class="period-label">作物</span>
+      <select id="calcCrop" onchange="renderCalc()"></select>
+    </div>
+    <div id="calcStats" style="margin-top: 10px;"></div>
+    <div class="row" style="margin-top: 12px;">
+      <label class="row" style="gap: 6px; font-size: 13px; font-weight: 700;">収穫を始めたい日
+        <input type="date" id="calcTarget" onchange="calcFromTarget()">
+      </label>
+      <span style="color:#99a;">または</span>
+      <label class="row" style="gap: 6px; font-size: 13px; font-weight: 700;">播く日
+        <input type="date" id="calcSow" onchange="calcFromSow()">
+      </label>
+    </div>
+    <div id="calcResult"></div>
+  </section>
+
+  <!-- 予定の一覧 -->
+  <section class="card">
+    <div class="section-title" id="listTitle">📋 予定の一覧</div>
+    <div class="list-wrap"><table class="list" id="planList"></table></div>
+  </section>
+
+  <!-- 作付けの実績 -->
+  <section class="card">
+    <details id="sowDetails">
+      <summary>🌱 作付けの実績（逆算のもとになるデータ）</summary>
+      <p class="section-lead">こかぶは「小かぶ実績2026」の集計シートから取り込み済みです。ほかの作物も、播いた日と収穫の日を入れていくと逆算に使えます。</p>
+      <div class="form-grid">
+        <label>作物<input type="text" id="sCrop" list="cropList" placeholder="こかぶ"></label>
+        <label>品種<input type="text" id="sVariety" placeholder="白馬"></label>
+        <label>場所<input type="text" id="sPlace" placeholder="ハウス#74"></label>
+        <label>面積（㎡）<input type="number" id="sArea" min="0" step="0.1"></label>
+        <label>播いた日（定植日）<input type="date" id="sSow"></label>
+        <label>収穫が始まった日<input type="date" id="sHs"></label>
+        <label>収穫が終わった日<input type="date" id="sHe"></label>
+        <label>収穫量<input type="number" id="sQty" min="0" step="1"></label>
+        <label>単位<input type="text" id="sUnit" value="玉"></label>
+        <label class="wide">メモ<input type="text" id="sNote" placeholder="天候・病気など"></label>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <button class="btn primary" onclick="saveSowing()">実績を追加</button>
+        <span class="msg" id="sowMsg"></span>
+      </div>
+      <div class="list-wrap" style="margin-top: 12px;"><table class="list" id="sowList"></table></div>
+    </details>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+  // 作物ごとの年間スケジュール（予定）と実績を、1年を36の旬（上・中・下旬）に分けて並べる管理者専用ページ。
+  //   予定：crop_plan_items（管理者が作る。remind_days で「近日の予定」に出す。メニューにも同じものを出す）
+  //   実績：daily_work_entries（作業日報の作業名から種類を判定）、crop_sowing_records（作付けの実績）、
+  //         zaiko_history（在庫管理の出庫＝農薬などを使った記録）
+  const KINDS = [
+    { key: '播種', icon: '🌱', color: '#7cb342' },
+    { key: '定植', icon: '🌿', color: '#2e7d32' },
+    { key: '開花', icon: '🌼', color: '#e0a800' },
+    { key: '消毒', icon: '💧', color: '#1e88e5' },
+    { key: '収穫', icon: '🧺', color: '#ef6c00' },
+    { key: 'その他', icon: '📌', color: '#8d8d8d' },
+  ];
+  const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]));
+  const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+  const JUN = ['上', '中', '下'];
+  const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+  let profile = null;
+  let year = todayJst().getFullYear();
+  let cropOrder = [];        // 日報の作物の並び（nippo_crops）
+  let plans = [];            // 表示中の年の予定
+  let remindPlans = [];      // 近日の予定（年をまたいで取得）
+  let sowings = [];          // 作付けの実績（全部）
+  let workEntries = [];      // 表示中の年の作業日報（種類が判定できたものだけ）
+  let zaikoOut = [];         // 表示中の年の在庫の出庫
+  let editingId = null;
+  let formKind = '播種';
+  let calcStatsCache = null;
+
+  // ── 日付 ──
+  function isoDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function parseDate(s) { return new Date(`${s}T00:00:00`); }
+  function todayJst() {
+    return parseDate(new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0]);
+  }
+  function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function diffDays(a, b) { return Math.round((parseDate(isoDate(a)) - parseDate(isoDate(b))) / 86400000); }
+  function fmtMd(s) {
+    const d = typeof s === 'string' ? parseDate(s) : s;
+    return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）`;
+  }
+  function fmtRange(a, b) { return a === b ? fmtMd(a) : `${fmtMd(a)}〜${fmtMd(b)}`; }
+  // その日が何番目の旬か（0〜35）
+  function junIndex(d) {
+    const day = d.getDate();
+    return d.getMonth() * 3 + (day <= 10 ? 0 : day <= 20 ? 1 : 2);
+  }
+  // 年をまたぐ予定は、表示中の年の範囲に切り詰めてから旬にする
+  function junRange(startStr, endStr) {
+    const ys = parseDate(`${year}-01-01`), ye = parseDate(`${year}-12-31`);
+    const s = parseDate(startStr), e = parseDate(endStr);
+    if (e < ys || s > ye) return null;
+    return [junIndex(s < ys ? ys : s), junIndex(e > ye ? ye : e)];
+  }
+  // 1年後の同じ日（2/29は2/28に）
+  function shiftYearStr(s, n) {
+    const [y, m, d] = s.split('-').map(Number);
+    const last = new Date(y + n, m, 0).getDate();
+    return `${y + n}-${String(m).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // 作物名のゆれをそろえる（作業日報・予定・実績で書き方が違っても同じ行に出す）
+  function normCrop(s) {
+    const t = String(s ?? '').trim();
+    const map = {
+      '小かぶ': 'こかぶ', '小カブ': 'こかぶ', 'コカブ': 'こかぶ', 'かぶ': 'こかぶ',
+      'にんじん': '人参', 'ニンジン': '人参',
+      'だいこん': '大根', 'ダイコン': '大根',
+      'カボチャ': 'かぼちゃ', '南瓜': 'かぼちゃ',
+      'すいか': 'スイカ', '西瓜': 'スイカ',
+      'めろん': 'メロン', 'マルセイユメロン': 'メロン',
+      'たまねぎ': '玉ねぎ', 'タマネギ': '玉ねぎ', '玉葱': '玉ねぎ',
+    };
+    return map[t] || t;
+  }
+
+  // 作業日報の作業名 → 種類（判定できないものは実績に出さない）
+  function kindOfTask(name) {
+    const t = String(name ?? '');
+    if (/種まき|播種|種蒔/.test(t)) return '播種';
+    if (/定植|植え付け|植付/.test(t)) return '定植';
+    if (/交配|開花/.test(t)) return '開花';
+    if (/消毒|防除|農薬|散布/.test(t)) return '消毒';
+    if (/収穫/.test(t)) return '収穫';
+    return null;
+  }
+
+  // ── 読み込み ──
+  async function loadCrops() {
+    const { data } = await supabaseClient.from('nippo_crops').select('name, sort_order').order('sort_order');
+    cropOrder = (data ?? []).map(c => normCrop(c.name)).filter(n => n !== 'その他');
+  }
+
+  async function loadYear() {
+    const from = `${year}-01-01`, to = `${year}-12-31`;
+    const [p, w, z] = await Promise.all([
+      supabaseClient.from('crop_plan_items').select('*')
+        .lte('start_date', to).gte('end_date', from).order('start_date'),
+      supabaseClient.from('daily_work_entries').select('work_date, crop, task_name, location_type, location_no')
+        .gte('work_date', from).lte('work_date', to).limit(20000),
+      supabaseClient.from('zaiko_history').select('created_at, item_name, category, change_qty, unit, staff_name')
+        .eq('op_type', '出庫').gte('created_at', `${from}T00:00:00+09:00`).lte('created_at', `${to}T23:59:59+09:00`).limit(5000),
+    ]);
+    if (p.error) throw p.error;
+    plans = p.data ?? [];
+    workEntries = (w.data ?? []).map(e => ({ ...e, kind: kindOfTask(e.task_name), crop: normCrop(e.crop) })).filter(e => e.kind);
+    // created_at（UTC）を日本時間の日付に
+    zaikoOut = (z.data ?? []).map(h => ({
+      ...h, date: new Date(new Date(h.created_at).getTime() + 9 * 3600 * 1000).toISOString().split('T')[0],
+    }));
+  }
+
+  async function loadRemind() {
+    const today = todayJst();
+    const { data, error } = await supabaseClient.from('crop_plan_items').select('*')
+      .is('done_at', null)
+      .lte('start_date', isoDate(addDays(today, 60)))
+      .gte('end_date', isoDate(addDays(today, -30)))
+      .order('start_date');
+    if (error) throw error;
+    remindPlans = (data ?? []).filter(isRemindTarget);
+  }
+
+  // 近日の予定に出す条件（admin.html のメニューも同じ条件）
+  //   ・始まる前：「何日前から知らせるか」に入ったもの
+  //   ・始まってから7日間（収穫など何か月も続く予定が、ずっと出続けないように）
+  //   ・10日以内の短い予定で、終わってから14日以内なのに「済み」になっていないもの（済みにし忘れ）
+  function isRemindTarget(p) {
+    const today = todayJst();
+    const s = parseDate(p.start_date), e = parseDate(p.end_date);
+    if (s > today) return diffDays(s, today) <= p.remind_days;
+    if (e >= today) return diffDays(today, s) <= 7;
+    return diffDays(e, s) < 10 && diffDays(today, e) <= 14;
+  }
+
+  async function loadSowings() {
+    const { data } = await supabaseClient.from('crop_sowing_records').select('*').order('sow_date');
+    sowings = (data ?? []).map(s => ({ ...s, crop: normCrop(s.crop) }));
+  }
+
+  async function reloadAll() {
+    try {
+      await Promise.all([loadYear(), loadRemind(), loadSowings()]);
+    } catch (e) {
+      console.error(e);
+      const notReady = /crop_plan_items|crop_sowing_records|does not exist|schema cache/.test(e.message || '');
+      document.getElementById('remindList').innerHTML =
+        `<div class="msg error">${notReady ? 'データベースの準備ができていません（migration_2026-12-23_crop_schedule.sql を実行してください）' : '読み込みに失敗しました：' + esc(e.message)}</div>`;
+      return;
+    }
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById('yearLabel').textContent = `${year}年`;
+    document.getElementById('listTitle').textContent = `📋 ${year}年の予定の一覧`;
+    renderLegend();
+    renderRemind();
+    renderCalendar();
+    renderList();
+    renderCropList();
+    renderCalcCrops();
+    renderSowList();
+  }
+
+  // ── 近日の予定 ──
+  function remindStatus(p) {
+    const today = todayJst();
+    const s = parseDate(p.start_date), e = parseDate(p.end_date);
+    if (e < today) return { cls: 'over', text: `${diffDays(today, e)}日過ぎています` };
+    if (s <= today) return { cls: 'now', text: p.start_date === p.end_date ? '今日' : diffDays(today, s) === 0 ? `今日から（〜${e.getMonth() + 1}/${e.getDate()}）` : `始まっています（〜${e.getMonth() + 1}/${e.getDate()}）` };
+    const n = diffDays(s, today);
+    return { cls: '', text: n === 1 ? 'あした' : `あと${n}日` };
+  }
+
+  function planLabel(p) {
+    return `${p.crop}　${p.kind}${p.title ? '（' + p.title + '）' : ''}`;
+  }
+
+  function renderRemind() {
+    const box = document.getElementById('remindList');
+    if (!remindPlans.length) {
+      box.innerHTML = '<div class="msg">近日の予定はありません。</div>';
+      return;
+    }
+    box.innerHTML = remindPlans.map(p => {
+      const st = remindStatus(p);
+      const k = KIND[p.kind] || KIND['その他'];
+      return `<div class="remind-item ${st.cls}">
+        <div class="remind-icon">${k.icon}</div>
+        <div class="remind-body">
+          <div class="remind-title">${esc(planLabel(p))}</div>
+          <div class="remind-sub">${fmtRange(p.start_date, p.end_date)}${p.place ? '・' + esc(p.place) : ''}${p.note ? '・' + esc(p.note) : ''}</div>
+        </div>
+        <div class="remind-when">${st.text}</div>
+        <button class="btn small" onclick="markDone('${p.id}', true)">済み</button>
+      </div>`;
+    }).join('');
+  }
+
+  async function markDone(id, done) {
+    const { error } = await supabaseClient.from('crop_plan_items')
+      .update({ done_at: done ? new Date().toISOString() : null, done_by: done ? profile.name : null, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) { alert('保存できませんでした：' + error.message); return; }
+    await reloadAll();
+  }
+
+  // ── 年間カレンダー ──
+  function renderLegend() {
+    document.getElementById('legend').innerHTML =
+      KINDS.map(k => `<span><i style="background:${k.color}"></i>${k.icon} ${k.key}</span>`).join('') +
+      '<span>🧪 農薬の出庫（在庫管理）</span><span style="color:#b28700;">■ 今の時期</span>';
+  }
+
+  function cropsForYear() {
+    const set = new Set();
+    plans.forEach(p => set.add(normCrop(p.crop)));
+    workEntries.forEach(e => set.add(e.crop));
+    sowings.forEach(s => {
+      if (junRange(s.sow_date, s.harvest_end || s.harvest_start || s.sow_date)) set.add(s.crop);
+    });
+    const list = cropOrder.filter(c => set.has(c));
+    [...set].filter(c => !list.includes(c)).sort((a, b) => a.localeCompare(b, 'ja')).forEach(c => list.push(c));
+    return list;
+  }
+
+  // 重ならないように予定を段に分ける
+  function lanesOf(items) {
+    const lanes = [];
+    items.map(p => ({ p, r: junRange(p.start_date, p.end_date) })).filter(x => x.r)
+      .sort((a, b) => a.r[0] - b.r[0] || b.r[1] - a.r[1])
+      .forEach(x => {
+        let lane = lanes.find(l => l[l.length - 1].r[1] < x.r[0]);
+        if (!lane) { lane = []; lanes.push(lane); }
+        lane.push(x);
+      });
+    return lanes;
+  }
+
+  // 実績を旬ごとにまとめる：{ 旬: { 種類: { n: 件数, lines: [説明] } } }
+  function actualsOf(crop) {
+    const cells = {};
+    const add = (j, kind, line) => {
+      cells[j] ??= {};
+      cells[j][kind] ??= { n: 0, lines: [] };
+      cells[j][kind].n++;
+      if (line && cells[j][kind].lines.length < 12) cells[j][kind].lines.push(line);
+    };
+    // 作業日報：同じ日・同じ作業はまとめて1回
+    const seen = new Set();
+    workEntries.filter(e => e.crop === crop).forEach(e => {
+      const key = `${e.work_date}|${e.kind}|${e.location_type || ''}${e.location_no || ''}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const place = e.location_type ? `${e.location_type}${e.location_no || ''}` : '';
+      add(junIndex(parseDate(e.work_date)), e.kind, `${fmtMd(e.work_date)} ${e.task_name}${place ? '（' + place + '）' : ''}`);
+    });
+    // 作付けの実績：播種日と、収穫期間（収穫開始〜終了）
+    sowings.filter(s => s.crop === crop).forEach(s => {
+      const r1 = junRange(s.sow_date, s.sow_date);
+      if (r1) add(r1[0], '播種', `${fmtMd(s.sow_date)} 播種 ${s.place || ''}`);
+      if (s.harvest_start) {
+        const r2 = junRange(s.harvest_start, s.harvest_end || s.harvest_start);
+        if (r2) for (let j = r2[0]; j <= r2[1]; j++) add(j, '収穫', `${s.place || ''} 収穫 ${fmtRange(s.harvest_start, s.harvest_end || s.harvest_start)}`);
+      }
+    });
+    return cells;
+  }
+
+  function renderCalendar() {
+    const t = document.getElementById('calTable');
+    const today = todayJst();
+    const todayJ = today.getFullYear() === year ? junIndex(today) : -1;
+    const colCls = j => [j % 3 === 0 ? 'month-sep' : '', j === todayJ ? 'today-col' : ''].join(' ');
+
+    let html = '<colgroup><col class="c-label">' + '<col>'.repeat(36) + '</colgroup><thead><tr><th class="label">作物</th>';
+    MONTHS.forEach((m, i) => { html += `<th colspan="3" class="month-sep${Math.floor(todayJ / 3) === i ? ' today-col' : ''}">${m}</th>`; });
+    html += '</tr><tr class="jun"><th class="label"></th>';
+    for (let j = 0; j < 36; j++) html += `<th class="${colCls(j)}">${JUN[j % 3]}</th>`;
+    html += '</tr></thead><tbody>';
+
+    const crops = cropsForYear();
+    if (!crops.length) {
+      html += `<tr><td class="label" colspan="37" style="position:static;padding:14px;font-weight:600;color:#889;">${year}年の予定・実績はまだありません。「＋ 予定を追加」か「前の年の予定をコピー」から作れます。</td></tr>`;
+    }
+    crops.forEach(crop => {
+      const lanes = lanesOf(plans.filter(p => normCrop(p.crop) === crop));
+      const rows = lanes.length ? lanes : [[]];
+      rows.forEach((lane, li) => {
+        html += `<tr class="${li === 0 ? 'crop-first' : ''}"><td class="label" title="${esc(crop)}">${li === 0 ? esc(crop) : ''}${li === 0 ? ' <span class="sub">予定</span>' : ''}</td>`;
+        let j = 0;
+        lane.forEach(({ p, r }) => {
+          for (; j < r[0]; j++) html += `<td class="${colCls(j)}"></td>`;
+          const k = KIND[p.kind] || KIND['その他'];
+          const span = r[1] - r[0] + 1;
+          const tip = `${planLabel(p)}\n${fmtRange(p.start_date, p.end_date)}${p.place ? '\n' + p.place : ''}${p.note ? '\n' + p.note : ''}${p.done_at ? '\n（済み）' : ''}`;
+          html += `<td colspan="${span}" class="${colCls(r[0])}"><span class="bar${p.done_at ? ' done' : ''}" style="background:${k.color}" title="${esc(tip)}" onclick="openForm('${p.id}')">${k.icon} ${esc(p.kind)}${p.title ? ' ' + esc(p.title) : ''}</span></td>`;
+          j = r[1] + 1;
+        });
+        for (; j < 36; j++) html += `<td class="${colCls(j)}"></td>`;
+        html += '</tr>';
+      });
+      // 実績の段
+      const cells = actualsOf(crop);
+      html += '<tr class="act-row"><td class="label"><span class="sub">実績</span></td>';
+      for (let j = 0; j < 36; j++) {
+        const c = cells[j];
+        if (!c) { html += `<td class="act ${colCls(j)}"></td>`; continue; }
+        const kinds = KINDS.filter(k => c[k.key]);
+        const tip = kinds.map(k => `${k.icon}${k.key} ${c[k.key].n}件\n  ${c[k.key].lines.join('\n  ')}`).join('\n');
+        html += `<td class="act ${colCls(j)}" title="${esc(tip)}">${kinds.map(k => `<span class="dot">${k.icon}</span>`).join('')}</td>`;
+      }
+      html += '</tr>';
+    });
+
+    // 農薬の出庫（作物に結びつかないので、まとめて1行）
+    const zc = {};
+    zaikoOut.forEach(h => {
+      const r = junRange(h.date, h.date);
+      if (!r) return;
+      (zc[r[0]] ??= []).push(`${fmtMd(h.date)} ${h.item_name} ${Number(h.change_qty) ? Math.abs(Number(h.change_qty)) : ''}${h.unit || ''}${h.staff_name ? '（' + h.staff_name + '）' : ''}`);
+    });
+    html += '<tr class="crop-first act-row"><td class="label" title="在庫管理の出庫">🧪 農薬の出庫</td>';
+    for (let j = 0; j < 36; j++) {
+      const list = zc[j];
+      html += list
+        ? `<td class="act ${colCls(j)}" title="${esc(list.slice(0, 20).join('\n') + (list.length > 20 ? `\n…ほか${list.length - 20}件` : ''))}"><span class="dot">🧪</span><span style="font-size:10px;color:#667;">${list.length}</span></td>`
+        : `<td class="act ${colCls(j)}"></td>`;
+    }
+    html += '</tr></tbody>';
+    t.innerHTML = html;
+    // スマホなど横に入りきらないときは、今の時期が見えるところまで横に送る
+    const wrap = t.parentElement, nowTh = t.querySelector('tr.jun th.today-col'), label = t.querySelector('th.label');
+    wrap.scrollLeft = nowTh ? Math.max(0, nowTh.offsetLeft - label.offsetWidth - wrap.clientWidth / 3) : 0;
+  }
+
+  // ── 一覧 ──
+  function renderList() {
+    const t = document.getElementById('planList');
+    if (!plans.length) { t.innerHTML = '<tr><td class="msg">予定はまだありません。</td></tr>'; return; }
+    const sorted = [...plans].sort((a, b) => a.start_date.localeCompare(b.start_date) || a.crop.localeCompare(b.crop, 'ja'));
+    t.innerHTML = '<tr><th>時期</th><th>作物</th><th>種類</th><th>名前・場所・メモ</th><th>知らせ</th><th></th></tr>' +
+      sorted.map(p => {
+        const k = KIND[p.kind] || KIND['その他'];
+        return `<tr class="${p.done_at ? 'done' : ''}">
+          <td style="white-space:nowrap;">${fmtRange(p.start_date, p.end_date)}</td>
+          <td style="font-weight:800;">${esc(p.crop)}</td>
+          <td><span class="kind-chip" style="background:${k.color}">${k.icon} ${esc(p.kind)}</span></td>
+          <td>${esc([p.title, p.place, p.note].filter(Boolean).join('・'))}${p.done_at ? `<div style="font-size:11px;">済み（${esc(p.done_by || '')}）</div>` : ''}</td>
+          <td style="white-space:nowrap;">${p.remind_days}日前</td>
+          <td style="white-space:nowrap;"><button class="btn small" onclick="openForm('${p.id}')">直す</button></td>
+        </tr>`;
+      }).join('');
+  }
+
+  function renderCropList() {
+    const set = new Set([...cropOrder, ...plans.map(p => normCrop(p.crop)), ...sowings.map(s => s.crop)]);
+    document.getElementById('cropList').innerHTML = [...set].map(c => `<option value="${esc(c)}">`).join('');
+  }
+
+  function shiftYear(n) { year += n; reloadAll(); }
+
+  async function copyFromLastYear() {
+    const { data, error } = await supabaseClient.from('crop_plan_items').select('*').eq('year', year - 1);
+    if (error) { alert('読み込めませんでした：' + error.message); return; }
+    if (!data?.length) { alert(`${year - 1}年の予定がありません。`); return; }
+    const existing = plans.filter(p => p.year === year).length;
+    if (!confirm(`${year - 1}年の予定 ${data.length}件を、日付を1年ずらして${year}年にコピーします。` +
+      (existing ? `\n※${year}年にはすでに${existing}件の予定があります（そのまま残ります）。` : '') + '\nよろしいですか？')) return;
+    const rows = data.map(p => ({
+      year, crop: p.crop, kind: p.kind, title: p.title, place: p.place, remind_days: p.remind_days, note: p.note,
+      start_date: shiftYearStr(p.start_date, 1), end_date: shiftYearStr(p.end_date, 1),
+    }));
+    const { error: e2 } = await supabaseClient.from('crop_plan_items').insert(rows);
+    if (e2) { alert('コピーできませんでした：' + e2.message); return; }
+    await reloadAll();
+  }
+
+  // ── 入力フォーム ──
+  function renderKindButtons() {
+    document.getElementById('fKindButtons').innerHTML = KINDS.map(k =>
+      `<button type="button" class="${formKind === k.key ? 'active' : ''}" style="${formKind === k.key ? 'background:' + k.color : ''}" onclick="setFormKind('${k.key}')">${k.icon} ${k.key}</button>`).join('');
+  }
+  function setFormKind(k) { formKind = k; renderKindButtons(); }
+
+  function onStartChange() {
+    const s = document.getElementById('fStart').value, e = document.getElementById('fEnd');
+    if (s && (!e.value || e.value < s)) e.value = s;
+  }
+
+  function openForm(id = null, preset = null) {
+    editingId = id;
+    const p = id ? (plans.find(x => x.id === id) || remindPlans.find(x => x.id === id)) : null;
+    const v = p || preset || {};
+    const defStart = year === todayJst().getFullYear() ? isoDate(todayJst()) : `${year}-01-01`;
+    document.getElementById('formTitle').textContent = p ? '✏️ 予定を直す' : '＋ 予定を追加';
+    document.getElementById('fCrop').value = v.crop || '';
+    formKind = v.kind || '播種';
+    document.getElementById('fTitle').value = v.title || '';
+    document.getElementById('fStart').value = v.start_date || defStart;
+    document.getElementById('fEnd').value = v.end_date || v.start_date || defStart;
+    document.getElementById('fPlace').value = v.place || '';
+    document.getElementById('fRemind').value = v.remind_days ?? 7;
+    document.getElementById('fNote').value = v.note || '';
+    document.getElementById('btnDelete').classList.toggle('hidden', !p);
+    document.getElementById('btnToggleDone').classList.toggle('hidden', !p);
+    document.getElementById('btnToggleDone').textContent = p?.done_at ? '済みを取り消す' : '済みにする';
+    document.getElementById('formError').classList.add('hidden');
+    renderKindButtons();
+    const card = document.getElementById('formCard');
+    card.classList.remove('hidden');
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeForm() {
+    editingId = null;
+    document.getElementById('formCard').classList.add('hidden');
+  }
+
+  function showFormError(msg) {
+    const el = document.getElementById('formError');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  async function savePlan() {
+    const crop = document.getElementById('fCrop').value.trim();
+    const start = document.getElementById('fStart').value;
+    const end = document.getElementById('fEnd').value || start;
+    const remind = Number(document.getElementById('fRemind').value);
+    if (!crop) return showFormError('作物を入れてください');
+    if (!start) return showFormError('はじまりの日を入れてください');
+    if (end < start) return showFormError('おわりの日は、はじまりの日より後にしてください');
+    if (!(remind >= 0 && remind <= 60)) return showFormError('何日前から知らせるかは 0〜60 で入れてください');
+    const row = {
+      year: Number(start.slice(0, 4)), crop, kind: formKind,
+      title: document.getElementById('fTitle').value.trim(),
+      start_date: start, end_date: end,
+      place: document.getElementById('fPlace').value.trim() || null,
+      remind_days: remind,
+      note: document.getElementById('fNote').value.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+    const btn = document.getElementById('btnSave');
+    btn.disabled = true;
+    const { error } = editingId
+      ? await supabaseClient.from('crop_plan_items').update(row).eq('id', editingId)
+      : await supabaseClient.from('crop_plan_items').insert(row);
+    btn.disabled = false;
+    if (error) return showFormError('保存できませんでした：' + error.message);
+    closeForm();
+    await reloadAll();
+  }
+
+  async function deletePlan() {
+    if (!editingId || !confirm('この予定を削除しますか？')) return;
+    const { error } = await supabaseClient.from('crop_plan_items').delete().eq('id', editingId);
+    if (error) return showFormError('削除できませんでした：' + error.message);
+    closeForm();
+    await reloadAll();
+  }
+
+  async function toggleDoneFromForm() {
+    const p = plans.find(x => x.id === editingId) || remindPlans.find(x => x.id === editingId);
+    if (!p) return;
+    closeForm();
+    await markDone(p.id, !p.done_at);
+  }
+
+  // ── 実績から逆算 ──
+  function renderCalcCrops() {
+    const sel = document.getElementById('calcCrop');
+    const crops = [...new Set(sowings.filter(s => s.harvest_start).map(s => s.crop))];
+    const cur = sel.value;
+    sel.innerHTML = crops.length ? crops.map(c => `<option>${esc(c)}</option>`).join('') : '<option value="">（実績がありません）</option>';
+    if (crops.includes(cur)) sel.value = cur;
+    renderCalc();
+  }
+
+  function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
+
+  // 播いた月ごとの「播いてから収穫開始までの日数」「収穫期間」「10aあたり収量」
+  function calcStats(crop) {
+    const rows = sowings.filter(s => s.crop === crop && s.harvest_start);
+    const byMonth = {};
+    rows.forEach(s => {
+      const m = parseDate(s.sow_date).getMonth() + 1;
+      const o = (byMonth[m] ??= { n: 0, days: [], span: [], yield10a: [], unit: s.unit });
+      o.n++;
+      o.days.push(diffDays(parseDate(s.harvest_start), parseDate(s.sow_date)));
+      if (s.harvest_end && s.harvest_end > s.harvest_start) o.span.push(diffDays(parseDate(s.harvest_end), parseDate(s.harvest_start)) + 1);
+      if (s.total_qty && s.area_m2 && s.harvest_end) o.yield10a.push(Number(s.total_qty) / Number(s.area_m2) * 1000);
+    });
+    const all = rows.map(s => diffDays(parseDate(s.harvest_start), parseDate(s.sow_date)));
+    const spanAll = rows.filter(s => s.harvest_end && s.harvest_end > s.harvest_start)
+      .map(s => diffDays(parseDate(s.harvest_end), parseDate(s.harvest_start)) + 1);
+    return { byMonth, allAvg: avg(all), spanAvg: avg(spanAll), n: rows.length };
+  }
+
+  function renderCalc() {
+    const crop = document.getElementById('calcCrop').value;
+    const box = document.getElementById('calcStats');
+    document.getElementById('calcResult').innerHTML = '';
+    if (!crop) { box.innerHTML = '<div class="msg">作付けの実績（収穫が始まった日まで入ったもの）がまだありません。</div>'; calcStatsCache = null; return; }
+    const st = calcStatsCache = calcStats(crop);
+    const months = Object.keys(st.byMonth).map(Number).sort((a, b) => a - b);
+    box.innerHTML = `<div class="list-wrap"><table class="list">
+      <tr><th>播いた月</th><th>件数</th><th>播いてから収穫開始まで</th><th>収穫期間（平均）</th><th>10aあたり収量（平均）</th></tr>
+      ${months.map(m => {
+        const o = st.byMonth[m];
+        const y = avg(o.yield10a);
+        return `<tr><td style="font-weight:800;">${m}月</td><td>${o.n}件</td>
+          <td>平均 <b>${Math.round(avg(o.days))}日</b>（${Math.min(...o.days)}〜${Math.max(...o.days)}日）</td>
+          <td>${o.span.length ? Math.round(avg(o.span)) + '日' : '—'}</td>
+          <td>${y ? Math.round(y).toLocaleString() + (o.unit || '') + `（${o.yield10a.length}件）` : '—'}</td></tr>`;
+      }).join('')}
+    </table></div>
+    <p class="note-small">全体（${st.n}件）の平均は ${Math.round(st.allAvg)}日。10aあたり収量は、収穫が終わった（最終日が入った）作付けだけで計算しています。途中のものは少なめに出ます。</p>`;
+  }
+
+  // 月ごとの平均日数（その月の実績がなければ、近い月→全体の平均）
+  function daysForSowMonth(m) {
+    const st = calcStatsCache;
+    if (st.byMonth[m]) return { days: avg(st.byMonth[m].days), basis: `${m}月播き ${st.byMonth[m].n}件の平均` };
+    for (let k = 1; k <= 2; k++) {
+      for (const mm of [m - k, m + k]) {
+        const x = ((mm - 1 + 12) % 12) + 1;
+        if (st.byMonth[x]) return { days: avg(st.byMonth[x].days), basis: `${m}月播きの実績がないため、近い${x}月播き ${st.byMonth[x].n}件の平均` };
+      }
+    }
+    return { days: st.allAvg, basis: `全体 ${st.n}件の平均（${m}月播きの実績なし）` };
+  }
+
+  function calcFromTarget() {
+    const v = document.getElementById('calcTarget').value;
+    if (!v || !calcStatsCache) return;
+    document.getElementById('calcSow').value = '';
+    const target = parseDate(v);
+    // 全体の平均で仮の播種月を出し、その月の平均日数で計算し直す（2回）
+    let sow = addDays(target, -Math.round(calcStatsCache.allAvg));
+    let info = daysForSowMonth(sow.getMonth() + 1);
+    sow = addDays(target, -Math.round(info.days));
+    info = daysForSowMonth(sow.getMonth() + 1);
+    sow = addDays(target, -Math.round(info.days));
+    showCalcResult(sow, target, info);
+  }
+
+  function calcFromSow() {
+    const v = document.getElementById('calcSow').value;
+    if (!v || !calcStatsCache) return;
+    document.getElementById('calcTarget').value = '';
+    const sow = parseDate(v);
+    const info = daysForSowMonth(sow.getMonth() + 1);
+    showCalcResult(sow, addDays(sow, Math.round(info.days)), info);
+  }
+
+  let lastCalc = null;
+  function showCalcResult(sow, harvest, info) {
+    const crop = document.getElementById('calcCrop').value;
+    const span = Math.round(calcStatsCache.spanAvg || 0);
+    const hEnd = span ? addDays(harvest, span - 1) : harvest;
+    lastCalc = { crop, sow: isoDate(sow), hs: isoDate(harvest), he: isoDate(hEnd) };
+    document.getElementById('calcResult').innerHTML = `<div class="calc-result">
+      🌱 <b>${sow.getFullYear()}年${fmtMd(sow)}</b>ごろに播く → 🧺 <b>${fmtMd(harvest)}</b>ごろから収穫${span ? `（${fmtMd(hEnd)}ごろまで・平均${span}日間）` : ''}
+      <div class="note-small">もと：${esc(info.basis)}（${Math.round(info.days)}日）。天候や品種で前後します。</div>
+      <div class="row" style="margin-top:8px;"><button class="btn small primary" onclick="addCalcToPlan()">この内容で予定に入れる</button></div>
+    </div>`;
+  }
+
+  async function addCalcToPlan() {
+    if (!lastCalc) return;
+    const { crop, sow, hs, he } = lastCalc;
+    if (!confirm(`${crop} の予定を2件追加します。\n・播種 ${fmtMd(sow)}\n・収穫 ${fmtRange(hs, he)}\nよろしいですか？`)) return;
+    const rows = [
+      { year: Number(sow.slice(0, 4)), crop, kind: '播種', title: '', start_date: sow, end_date: sow, remind_days: 7, note: '実績から逆算' },
+      { year: Number(hs.slice(0, 4)), crop, kind: '収穫', title: '', start_date: hs, end_date: he, remind_days: 7, note: '実績から逆算' },
+    ];
+    const { error } = await supabaseClient.from('crop_plan_items').insert(rows);
+    if (error) { alert('保存できませんでした：' + error.message); return; }
+    year = Number(sow.slice(0, 4));
+    await reloadAll();
+  }
+
+  // ── 作付けの実績 ──
+  function renderSowList() {
+    const t = document.getElementById('sowList');
+    if (!sowings.length) { t.innerHTML = '<tr><td class="msg">まだありません。</td></tr>'; return; }
+    const rows = [...sowings].sort((a, b) => b.sow_date.localeCompare(a.sow_date));
+    t.innerHTML = '<tr><th>作物</th><th>品種</th><th>場所</th><th>播いた日</th><th>収穫</th><th>日数</th><th>収穫量</th><th>メモ</th><th></th></tr>' +
+      rows.map(s => `<tr>
+        <td style="font-weight:800;">${esc(s.crop)}</td><td>${esc(s.variety || '')}</td><td>${esc(s.place || '')}</td>
+        <td style="white-space:nowrap;">${fmtMd(s.sow_date)}</td>
+        <td style="white-space:nowrap;">${s.harvest_start ? fmtRange(s.harvest_start, s.harvest_end || s.harvest_start) : '—'}</td>
+        <td>${s.harvest_start ? diffDays(parseDate(s.harvest_start), parseDate(s.sow_date)) + '日' : ''}</td>
+        <td style="white-space:nowrap;">${s.total_qty ? Number(s.total_qty).toLocaleString() + esc(s.unit) : ''}</td>
+        <td style="font-size:12px;">${esc(s.note || '')}</td>
+        <td><button class="btn small danger" onclick="deleteSowing('${s.id}')">削除</button></td>
+      </tr>`).join('');
+  }
+
+  async function saveSowing() {
+    const msg = document.getElementById('sowMsg');
+    const g = id => document.getElementById(id).value.trim();
+    const row = {
+      crop: g('sCrop'), variety: g('sVariety') || null, place: g('sPlace') || null,
+      area_m2: g('sArea') ? Number(g('sArea')) : null,
+      sow_date: g('sSow'), harvest_start: g('sHs') || null, harvest_end: g('sHe') || null,
+      total_qty: g('sQty') ? Number(g('sQty')) : null, unit: g('sUnit') || '玉', note: g('sNote') || null,
+      finished: !!g('sHe'), source: '手入力',
+    };
+    if (!row.crop || !row.sow_date) { msg.textContent = '作物と播いた日を入れてください'; return; }
+    if (row.harvest_start && row.harvest_start < row.sow_date) { msg.textContent = '収穫が始まった日は、播いた日より後にしてください'; return; }
+    const { error } = await supabaseClient.from('crop_sowing_records').insert(row);
+    if (error) { msg.textContent = '保存できませんでした：' + error.message; return; }
+    msg.textContent = '追加しました';
+    ['sVariety', 'sPlace', 'sArea', 'sSow', 'sHs', 'sHe', 'sQty', 'sNote'].forEach(id => { document.getElementById(id).value = ''; });
+    await reloadAll();
+  }
+
+  async function deleteSowing(id) {
+    if (!confirm('この実績を削除しますか？')) return;
+    const { error } = await supabaseClient.from('crop_sowing_records').delete().eq('id', id);
+    if (error) { alert('削除できませんでした：' + error.message); return; }
+    await reloadAll();
+  }
+
+  // ── 初期化 ──
+  (async () => {
+    profile = await requireAuth('admin');
+    if (!profile) return;
+    await loadCrops();
+    await reloadAll();
+  })();
+</script>
+</body>
+</html>
