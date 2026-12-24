@@ -41,6 +41,7 @@
       font-size: 14px;
     }
 
+    .admin-switch-link { grid-column: 1 / -1; background: none; border: none; color: #888; font-size: 12px; text-decoration: underline; padding: 18px 0 8px; font-family: inherit; cursor: pointer; }
     .btn-logout {
       background: rgba(255,255,255,0.18);
       color: #fff;
@@ -3364,6 +3365,20 @@
       btn.onclick = card.comingSoon ? () => alert(st('comingSoonAlert')) : () => requireStaffLogin(card.onClick);
       el.appendChild(btn);
     });
+    // 管理者が、QRでスタッフ画面に入ったスマホから管理画面に切り替えるための小さなリンク（2026-12-24追加）。
+    // QRの人にはログアウトのボタンを出していないため、ここからいったんログアウトしてログイン画面を開く
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'admin-switch-link';
+    sw.textContent = '管理者の方はこちら（ログイン画面へ）';
+    sw.onclick = switchToAdminLogin;
+    el.appendChild(sw);
+  }
+
+  async function switchToAdminLogin() {
+    if (!confirm('いったんログアウトして、ログイン画面を開きます。\n管理者のメールアドレスとパスワードでログインしてください。\n（スタッフに戻すときは、現場のQRコードをもう一度読み取ってください）')) return;
+    await supabaseClient.auth.signOut({ scope: 'local' });
+    window.location.href = 'login.html?loggedout=1';
   }
 
   function currentView() {
