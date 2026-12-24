@@ -684,7 +684,7 @@
     .pos-choice-sub { display: block; font-size: 12px; font-weight: 600; color: #888; margin-top: 2px; }
     .pos-choice-btn.active .pos-choice-sub { color: #a84600; }
 
-    .pos-cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .pos-cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     .pos-cat-btn {
       background: #fff;
       border: 2px solid #e0e8de;
@@ -711,6 +711,24 @@
     .pos-tile-edit-note { font-size: 13px; color: #a84600; background: #fff3e0; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; line-height: 1.6; }
     .pos-cat-btn { position: relative; }
     .pos-cat-btn.is-hidden { opacity: 0.4; border-style: dashed; }
+    /* 量り売りの品物の目印（2026-12-24追加） */
+    .pos-cat-weight { display: inline-block; margin-top: 4px; font-size: 10px; font-weight: 800; white-space: nowrap; background: #fff3e0; color: #a84600; border: 1px solid #ffcc80; border-radius: 8px; padding: 1px 5px; max-width: 100%; overflow: hidden; }
+    .pos-pick-tile.is-weight { background: #fff8ef; border-color: #ffcc80; }
+    .pos-weigh { background: #fff8ef; border: 2px solid #ffcc80; border-radius: 14px; padding: 12px; margin-bottom: 14px; }
+    .pos-weigh-title { font-size: 15px; font-weight: 900; color: #a84600; margin-bottom: 8px; }
+    .pos-weigh-row { display: flex; gap: 8px; }
+    .pos-weigh-row input { flex: 1; min-width: 0; font-size: 22px; font-weight: 800; text-align: center; border: 2px solid #ffcc80; border-radius: 12px; padding: 8px; font-family: inherit; }
+    .pos-weigh-row button { background: #ef6c00; color: #fff; border: none; border-radius: 12px; padding: 0 16px; font-size: 16px; font-weight: 900; font-family: inherit; cursor: pointer; }
+    .pos-weigh-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; min-height: 8px; }
+    .pos-weigh-chip { background: #fff; border: 1px solid #ffcc80; border-radius: 10px; padding: 4px 8px; font-size: 15px; font-weight: 800; }
+    .pos-weigh-chip button { border: none; background: none; color: #c62828; font-size: 15px; cursor: pointer; padding: 0 0 0 4px; }
+    .pos-weigh-done { width: 100%; margin-top: 8px; background: #2e5c28; color: #fff; border: none; border-radius: 12px; padding: 12px; font-size: 17px; font-weight: 900; font-family: inherit; cursor: pointer; }
+    .pos-weigh-done:disabled { background: #bbb; }
+    .pos-held-banner { background: #e3f2fd; border: 2px solid #90caf9; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; color: #0d47a1; font-weight: 700; }
+    .pos-held-banner button { margin-top: 6px; margin-right: 6px; background: #1565c0; color: #fff; border: none; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
+    .pos-held-banner button.sub { background: #fff; color: #1565c0; border: 1px solid #90caf9; }
+    .pos-split-line { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #eef2ec; font-size: 16px; }
+    .pos-split-line input { width: 24px; height: 24px; }
     .pos-cat-state {
       position: absolute; top: 4px; left: 4px; font-size: 11px; font-weight: 800;
       background: #1a3d17; color: #fff; border-radius: 8px; padding: 1px 6px;
@@ -3594,7 +3612,36 @@
     'ぶどう': '🍇', 'りんご': '🍎', 'もも': '🍑', '桃': '🍑', 'なし': '🍐', '梨': '🍐', 'みかん': '🍊',
     'レモン': '🍋', 'さくらんぼ': '🍒', 'ブルーベリー': '🫐', 'キウイ': '🥝', '栗': '🌰', 'くり': '🌰',
     '落花生': '🥜', 'ピーナッツ': '🥜', '枝豆': '🫛', 'えだまめ': '🫛', 'キャベツ': '🥬', '白菜': '🥬', 'レタス': '🥬',
+    // 2026-12-24 追加：絵がなく「パ」などの文字だけになっていた品物
+    'パクチー': '🌿', 'ほうれん草': '🥬', 'ほうれんそう': '🥬', '小松菜': '🥬', 'こまつな': '🥬', '水菜': '🥬', 'みずな': '🥬',
+    '春菊': '🌿', 'しゅんぎく': '🌿', 'ハーブ': '🌿', 'バジル': '🌿', 'しそ': '🌿', '大葉': '🌿', 'ねぎ': '🌱', 'ネギ': '🌱', '葱': '🌱',
+    'ニラ': '🌱', 'にら': '🌱', 'アスパラ': '🌱', 'オクラ': '🫛', 'いんげん': '🫛', 'スナップ': '🫛', 'えんどう': '🫛', 'そら豆': '🫛',
+    'ズッキーニ': '🥒', 'ゴーヤ': '🥒', 'セロリ': '🥬', 'カリフラワー': '🥦', 'スティックセニョール': '🥦', 'ケール': '🥬',
+    'さといも': '🥔', '里芋': '🥔', 'ごぼう': '🥕', 'れんこん': '🥔', '山芋': '🥔', '長芋': '🥔', 'かぶ菜': '🥬', 'ラディッシュ': '🔴',
+    'すいか': '🍉', 'スイカ': '🍉', 'メロン': '🍈', 'たまご': '🥚', '卵': '🥚', '米': '🍚', 'お米': '🍚', 'はちみつ': '🍯', '花': '💐', '苗': '🌱',
+    'ジャム': '🍯', 'ジュース': '🧃', '漬物': '🥢', '干し': '🧺', 'セット': '🧺', '詰め合わせ': '🧺', 'ギフト': '🎁',
   };
+
+  // 品名から絵文字を選ぶ。完全一致がなければ、品名に含まれる言葉で探す（長い言葉から）。それもなければ区分の絵（野菜は🥬）
+  function posGuessIcon(label, category = 'veggie') {
+    if (POS_GROUP_ICONS[label]) return POS_GROUP_ICONS[label];
+    const norm = String(label || '').normalize('NFKC');
+    const hit = Object.keys(POS_GROUP_ICONS).sort((a, b) => b.length - a.length).find(k => norm.includes(k));
+    if (hit) return POS_GROUP_ICONS[hit];
+    return { melon: '🍈', suika: '🍉', veggie: '🥬' }[category] || '🧺';
+  }
+
+  // 品名（種類）のサイズがすべて量り売りか（g・kg）。一部だけなら 'some'
+  function posGroupWeightKind(catKey, label) {
+    const g = mergedGroups(catKey, pos ? pos.date : shiftedDateStr(0)).find(x => x.label === label);
+    if (!g || !g.skus.length) return null;
+    const isW = sku => {
+      const unit = sku.type === 'custom' ? sku.ci.unit : sku.it.unit;
+      return gramBase(unit) !== null || isKgUnit(unit);
+    };
+    const n = g.skus.filter(isW).length;
+    return n === 0 ? null : n === g.skus.length ? 'all' : 'some';
+  }
   const POS_EMOJI_CHOICES = [
     '🍈', '🍉', '🧅', '🍅', '🥒', '🍆', '🫑', '🌽', '🥔', '🍠', '🥦', '🥬', '🥕', '🎃', '⚪', '🧄', '🫚', '🍄',
     '🍓', '🍇', '🍎', '🍑', '🍐', '🍊', '🍋', '🍒', '🫐', '🥝', '🌰', '🥜', '🫛', '🌿', '🌱', '📦',
@@ -3680,7 +3727,8 @@
       { key: 'melon', label: 'メロン', defaultIcon: '🍈', open: () => posOpenCategory('melon') },
       { key: 'suika', label: 'スイカ', defaultIcon: '🍉', open: () => posOpenCategory('suika') },
       ...veggieGroups.map(g => ({
-        key: `veggie:${g.label}`, label: posGroupDisplay('veggie', g.label), defaultIcon: POS_GROUP_ICONS[g.label] || null,
+        key: `veggie:${g.label}`, label: posGroupDisplay('veggie', g.label), defaultIcon: posGuessIcon(g.label),
+        weight: posGroupWeightKind('veggie', g.label),
         open: () => posOpenVeggieGroup(g.label),
       })),
     ];
@@ -3702,7 +3750,7 @@
     posCurrentGroups = mergedGroups('veggie', pos.date);
     const gi = posCurrentGroups.findIndex(g => g.label === label);
     if (gi === -1) return;
-    if (posPickMode === 'sheet') { posOpenPickSheet('veggie', [gi], `${POS_GROUP_ICONS[label] || '🥬'} ${posGroupDisplay('veggie', label)}`); return; }
+    if (posPickMode === 'sheet') { posOpenPickSheet('veggie', [gi], `${posTileSettings[`veggie:${label}`]?.icon || posGuessIcon(label)} ${posGroupDisplay('veggie', label)}`); return; }
     posSelectGroup('veggie', gi);
   }
 
@@ -3782,6 +3830,7 @@
       // { key, field, priceField, name, unit, price, qty, isKg }
       // 追加商品は field の代わりに customId, category, bundles を持つ
       cart: [],
+      held: [],              // 会計を分けたとき、あとで会計する品物（{ cart, customerName, customerMode }）。2026-12-24追加
       shipMode: 'face',      // 'face'（対面） / 'ship'（発送）
       shipTo: '',            // 届け先（都道府県など）
       feeChoice: null,       // 880 / 1000 / 1430 / 'custom' / null
@@ -3811,10 +3860,47 @@
   }
 
   function closePos() {
-    if (pos && (pos.cart.length || pos.view === 'checkout') && !confirm('入力中の内容は破棄されます。店頭会計を閉じますか？')) return;
+    if (pos && (pos.cart.length || pos.view === 'checkout' || (pos.held || []).length) && !confirm(`入力中の内容${(pos.held || []).length ? '（あとで会計する品物も）' : ''}は破棄されます。店頭会計を閉じますか？`)) return;
     posCloseStep();
     document.getElementById('posOverlay').classList.remove('open');
     pos = null;
+  }
+
+  // ── 会計を分ける（2026-12-24追加） ──
+  // 入力の途中で「別々に会計して」と言われたとき、あとで会計する品物を選んで脇に置く。
+  // いまの会計が終わると、脇に置いた品物が自動で出てくる（お客様は同じ名前で、新しい行として記録）
+  function posOpenSplit() {
+    posCloseStep();
+    posPushStep(isFirst => posShowStep('✂️ 会計を分ける', `
+      <p class="pos-step-note" style="margin:0 0 10px;">あとで別に会計する品物にチェックを入れてください。チェックした品物はいったん脇に置き、いまの会計が終わったら自動で出てきます。</p>
+      ${pos.cart.map((l, i) => `
+        <label class="pos-split-line"><input type="checkbox" class="pos-split-check" value="${i}">
+          <span style="flex:1;">${escHtml(l.name)}　${escHtml(posQtyLabel(l))}</span><span>${formatYen(posLineAmount(l))}</span></label>`).join('')}
+      <button type="button" class="pos-pick-done" style="width:100%;margin-top:14px;" onclick="posApplySplit()">チェックした品物を、あとで会計する</button>
+      <p class="pos-step-note" style="margin-top:10px;">※ 1つの品物を数で分けたいとき（例：3玉のうち1玉）は、先に「選んだ品物」でその品物の数を直してから、もう一度入れてください</p>`, isFirst));
+  }
+
+  function posApplySplit() {
+    const idx = [...document.querySelectorAll('.pos-split-check:checked')].map(c => Number(c.value));
+    if (!idx.length) { alert('あとで会計する品物にチェックを入れてください'); return; }
+    if (idx.length === pos.cart.length) { alert('全部を選ぶと、いまの会計に品物がなくなります。いまの会計に残す品物を1つ以上残してください'); return; }
+    const moved = pos.cart.filter((l, i) => idx.includes(i));
+    pos.cart = pos.cart.filter((l, i) => !idx.includes(i));
+    pos.held = [...(pos.held || []), { cart: moved, customerName: pos.customerName, customerMode: pos.customerMode === 'reserved' ? 'named' : pos.customerMode }];
+    posCloseStep();
+    renderPos();
+  }
+
+  // いまの会計と、脇に置いた会計を入れ替える
+  function posSwapHeld() {
+    const next = pos.held.shift();
+    if (!next) return;
+    if (pos.cart.length) pos.held.push({ cart: pos.cart, customerName: pos.customerName, customerMode: pos.customerMode === 'reserved' ? 'named' : pos.customerMode });
+    pos.cart = next.cart;
+    pos.customerName = next.customerName;
+    pos.customerMode = next.customerMode;
+    pos.reservedEntryId = null;
+    renderPos();
   }
 
   function posLineAmount(line) {
@@ -3833,7 +3919,7 @@
   }
 
   function posQtyLabel(line) {
-    return formatQtyUnit(line.qty, line.unit);
+    return formatQtyUnit(line.qty, line.unit) + (line.pieces > 1 ? `（${line.pieces}個）` : '');
   }
 
   function renderPos() {
@@ -3879,7 +3965,14 @@
         </div>` : ''}
       <div class="pos-note" style="margin-top:6px;">※ 送料は（税込み）の金額です</div>` : '';
 
-    document.getElementById('posBody').innerHTML = `
+    const held = pos.held || [];
+    const heldHtml = held.length ? `
+      <div class="pos-held-banner">
+        ⏸ あとで会計する品物があります：${held.map(h => `${h.cart.length}点 ${formatYen(h.cart.reduce((s, l) => s + posLineAmount(l), 0))}`).join('／')}
+        <br><span style="font-weight:400;font-size:13px;">この会計が終わると、自動で呼び出します</span><br>
+        <button type="button" class="sub" onclick="posSwapHeld()">⇄ いますぐ入れ替える</button>
+      </div>` : '';
+    document.getElementById('posBody').innerHTML = `${heldHtml}
       <div class="pos-section">
         <div class="pos-section-label">お客様</div>
         <div class="pos-choice-row">
@@ -3913,6 +4006,7 @@
                 <span class="pos-cat-icon-edit" onclick="event.stopPropagation(); posOpenTileIcon(${i})">✏️</span>` : ''}
               <span class="pos-cat-icon">${posTileIconHtml(t)}</span>
               <span class="pos-cat-label">${escHtml(t.label)}</span>
+              ${t.weight && !posTileEditMode ? `<span class="pos-cat-weight">⚖️${t.weight === 'all' ? '量り売り' : '量りあり'}</span>` : ''}
             </button>`;
           }).join('')}
         </div>
@@ -3932,7 +4026,10 @@
       </div>
 
       <div class="pos-section">
-        <div class="pos-section-label">選んだ品物</div>
+        <div class="pos-section-head">
+          <div class="pos-section-label">選んだ品物</div>
+          ${pos.cart.length ? '<button type="button" class="pos-tile-edit-link" onclick="posOpenSplit()">✂️ 会計を分ける</button>' : ''}
+        </div>
         <div class="pos-cart">${cartHtml}</div>
       </div>`;
 
@@ -4027,6 +4124,7 @@
   function posChangeQty(index, delta) {
     const line = pos.cart[index];
     line.qty = Math.round((line.qty + delta) * 1000) / 1000;
+    delete line.pieces;
     if (line.qty <= 0) pos.cart.splice(index, 1);
     renderPos();
   }
@@ -4039,7 +4137,7 @@
 
   function posAddToCart(item, qty) {
     const existing = pos.cart.find(l => l.key === item.key);
-    if (existing) existing.qty = Math.round((existing.qty + qty) * 1000) / 1000;
+    if (existing) { existing.qty = Math.round((existing.qty + qty) * 1000) / 1000; delete existing.pieces; }
     else pos.cart.push({ ...item, qty });
     posCloseStep();
     renderPos();
@@ -4209,6 +4307,7 @@
         </div>`).join('');
       posShowStep(`${item.name}：${item.isKg ? '重さ' : '個数'}を選ぶ`, `
         ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
+        ${item.isKg ? posWeighBlockHtml(item) : ''}
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="decimal" min="0" step="${item.isKg ? '0.1' : '1'}" placeholder="それ以外は直接入力">
@@ -4218,6 +4317,72 @@
   }
 
   // グラム単位（例：100円/100g）：100g・200g…を同じ大きさの文字で並べ、直接入力もグラムで入れる（×100しない）
+  // ── 量り売り：1つずつ量って足していく（2026-12-24追加） ──
+  // 例：かぼちゃ3玉（1,350g・980g・1,120g）を、1つずつ入れて合計3,450gで決定する
+  let posWeighPieces = [];
+  function posWeighBlockHtml(item) {
+    posWeighPieces = [];
+    const unit = item.gramBase ? 'g' : 'kg';
+    return `
+      <div class="pos-weigh">
+        <div class="pos-weigh-title">⚖️ 1つずつ量って入れる（何個でも）</div>
+        <div class="pos-weigh-row">
+          <input type="number" id="posWeighInput" inputmode="${unit === 'g' ? 'numeric' : 'decimal'}" min="0" step="${unit === 'g' ? '1' : '0.01'}" placeholder="重さ（${unit}）"
+            onkeydown="if (event.key === 'Enter') posWeighAdd()">
+          <button type="button" onclick="posWeighAdd()">＋ 足す</button>
+        </div>
+        <div class="pos-weigh-list" id="posWeighList"></div>
+        <button type="button" class="pos-weigh-done" id="posWeighDone" disabled onclick="posWeighDone()">重さを入れて「＋ 足す」を押してください</button>
+      </div>`;
+  }
+  function posWeighAdd() {
+    const el = document.getElementById('posWeighInput');
+    const v = parseFloat(el.value);
+    if (!(v > 0)) { el.focus(); return; }
+    posWeighPieces.push(v);
+    el.value = '';
+    el.focus();
+    posWeighRender();
+  }
+  function posWeighRemove(i) {
+    posWeighPieces.splice(i, 1);
+    posWeighRender();
+  }
+  function posWeighTotalQty(item) {
+    const total = posWeighPieces.reduce((a, b) => a + b, 0);
+    return item.gramBase ? Math.round(total / item.gramBase * 1000) / 1000 : Math.round(total * 100) / 100;
+  }
+  function posWeighRender() {
+    const item = posPendingItem;
+    const unit = item.gramBase ? 'g' : 'kg';
+    const fmt = v => `${v.toLocaleString()}${unit}`;
+    document.getElementById('posWeighList').innerHTML = posWeighPieces.map((v, i) =>
+      `<span class="pos-weigh-chip">${i + 1}つ目 ${fmt(v)}<button type="button" onclick="posWeighRemove(${i})">×</button></span>`).join('');
+    const btn = document.getElementById('posWeighDone');
+    if (!posWeighPieces.length) { btn.disabled = true; btn.textContent = '重さを入れて「＋ 足す」を押してください'; return; }
+    const qty = posWeighTotalQty(item);
+    const total = posWeighPieces.reduce((a, b) => a + b, 0);
+    const amount = posLineAmount({ ...item, qty });
+    btn.disabled = false;
+    btn.textContent = `決定：${posWeighPieces.length}個 合計 ${fmt(Math.round(total * 100) / 100)}（${formatYen(amount)}）`;
+  }
+  function posWeighDone() {
+    const item = posPendingItem;
+    if (!item || !posWeighPieces.length) return;
+    const total = posWeighPieces.reduce((a, b) => a + b, 0);
+    if (item.gramBase && item.wholeUnits && total % item.gramBase !== 0) {
+      alert(`${item.name}は${item.gramBase}g単位でしか入れられません。商品の一覧から「重さを自由に入れられるようにする」を押してください`);
+      return;
+    }
+    const pieces = posWeighPieces.length;
+    const key = item.key;
+    posCommitQty(item, posWeighTotalQty(item));
+    const line = pos.cart.find(l => l.key === key);
+    if (line) line.pieces = pieces;
+    renderPos();
+    if (posPick && posStepStack.length === 1) posPickRefresh();
+  }
+
   function posStartGramQty(item) {
     const base = item.gramBase;
     posPushStep(isFirst => {
@@ -4229,8 +4394,10 @@
           <span class="pos-tile-sub">${formatYen(Math.round(n * item.price))}</span>
         </div>`;
       }).join('');
-      posShowStep(`${item.name}：重さを選ぶ`, `
+      posShowStep(`${item.name}：重さを入れる`, `
         ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
+        ${posWeighBlockHtml(item)}
+        <p class="pos-step-note" style="margin:0 0 6px;">決まった重さなら、こちらから選べます</p>
         <div class="pos-tile-grid cols-5">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="numeric" min="0" step="1" placeholder="それ以外は直接入力（g）">
@@ -4255,7 +4422,7 @@
   function posCommitQty(item, n) {
     if (!posPick) { posAddToCart(item, n); return; }
     const existing = pos.cart.find(l => l.key === item.key);
-    if (existing) existing.qty = n;
+    if (existing) { existing.qty = n; delete existing.pieces; }
     else pos.cart.push({ ...item, qty: n });
     posPendingItem = null;
     renderPos();
@@ -4292,11 +4459,11 @@
         const weight = posPickIsWeight(item);
         const label = posSkuTileLabel(sku) || g.label;
         return `
-        <div class="pos-tile pos-pick-tile ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
+        <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
           <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
           <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
-          ${weight ? `<span class="pos-tile-sub" style="color:#a84600;font-weight:800;">1回で${item.gramBase ? `${item.gramBase}g` : '1kg'}</span>` : ''}
+          ${weight ? '<span class="pos-tile-sub" style="color:#a84600;font-weight:800;">⚖️ 押して重さを入れる</span>' : ''}
           <div class="pos-pick-tools">
             ${qty ? `<button type="button" class="minus" onclick="event.stopPropagation(); posPickMinus(${gi}, ${si})">−</button>` : ''}
             <button type="button" onclick="event.stopPropagation(); posPickQty(${gi}, ${si})">${weight ? '重さ' : '個数'}</button>
@@ -4328,7 +4495,8 @@
 
   function posPickTap(gi, si) {
     const item = posPickItem(gi, si);
-    // 重さで売る品物も、押すたびに基準の重さ（100g単位なら100g、kg単位なら1kg）ずつ足す。ちょうどの重さは「重さ」から
+    // 量り売りの品物は、押すと重さを入れる画面（1つずつ量って足せる）を出す（2026-12-24〜。12/20〜は100gずつ足していた）
+    if (posPickIsWeight(item)) { posStartQty(item); return; }
     const existing = pos.cart.find(l => l.key === item.key);
     if (existing) existing.qty = Math.round((existing.qty + 1) * 1000) / 1000;
     else pos.cart.push({ ...item, qty: 1 });
@@ -4340,7 +4508,9 @@
     const index = pos.cart.findIndex(l => l.key === item.key);
     if (index === -1) return;
     const line = pos.cart[index];
-    line.qty = Math.round((line.qty - 1) * 1000) / 1000;
+    if (posPickIsWeight(item)) line.qty = 0; // 量り売りの「−」はその品物の取り消し
+    else line.qty = Math.round((line.qty - 1) * 1000) / 1000;
+    delete line.pieces;
     if (line.qty <= 0) pos.cart.splice(index, 1);
     posPickRefresh();
   }
@@ -4760,9 +4930,18 @@
 
     const thanks = document.getElementById('posThanks');
     thanks.classList.add('open');
+    const held = pos.held || [];
     setTimeout(() => {
       thanks.classList.remove('open');
       pos = posNewState();
+      // 会計を分けていたら、脇に置いた品物を呼び出す
+      if (held.length) {
+        const next = held.shift();
+        pos.cart = next.cart;
+        pos.customerName = next.customerName;
+        pos.customerMode = next.customerMode;
+        pos.held = held;
+      }
       renderPos();
       document.querySelector('#posOverlay .pos-body').scrollTop = 0;
     }, POS_THANKS_MS);
