@@ -33,7 +33,7 @@ const IMO_PRODUCED_KINDS = ['通常', 'やり直し'];
 const NIPPO_CROPS = {
   imo:    { title: 'イモ日報',     icon: '🍠', table: 'imo_reports',    kinds: IMO_KINDS,
             titles: { id: 'Laporan Ubi', km: 'របាយការណ៍ដំឡូង' } },
-  ninjin: { title: 'ニンジン日報', icon: '🥕', table: 'ninjin_reports', kinds: [{ kind: 'にんじん', icon: '🥕' }],
+  ninjin: { title: 'ニンジン日報', icon: '🥕', table: 'ninjin_reports', kinds: [{ kind: '福井', icon: '🥕' }, { kind: '石川', icon: '🥕' }],  // 2026-12-24〜 産地で分ける
             titles: { id: 'Laporan Wortel', km: 'របាយការណ៍ការ៉ុត' } },
   kuri:   { title: '栗日報',       icon: '🌰', table: 'kuri_reports',   kinds: [{ kind: '栗', icon: '🌰' }],
             titles: { id: 'Laporan Kastanye', km: 'របាយការណ៍គ្រាប់ចេសណាត់' } },
@@ -45,7 +45,7 @@ const NIPPO_CROP_KEY = (() => {
 const NIPPO = NIPPO_CROPS[NIPPO_CROP_KEY];
 
 // 作業効率（使用原料kg / 人時）の目標（種類ごと）。まだ決まっていない種類は null（目標なしで数字だけ出す）
-const IMO_EFFICIENCY_TARGETS = { 'じゃがいも': null, 'さつまいも': null, 'さといも': null, 'にんじん': null, '栗': null };
+const IMO_EFFICIENCY_TARGETS = { 'じゃがいも': null, 'さつまいも': null, 'さといも': null, 'にんじん': null, '福井': null, '石川': null, '栗': null };
 
 function imoRoundKg(kg) {
   return Math.round(kg * 10) / 10;
