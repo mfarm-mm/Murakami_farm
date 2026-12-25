@@ -703,7 +703,9 @@
       width: 50px; height: 50px; border-radius: 50%;
       background: #ef6c00; color: #fff; font-size: 26px; font-weight: 900; line-height: 1;
     }
-    .pos-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pos-section-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+    .pos-section-head .pos-section-label { white-space: nowrap; }
+    .pos-section-head > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; }
     .pos-tile-edit-link {
       background: none; border: none; color: #888; font-size: 13px; font-weight: 700;
       text-decoration: underline; cursor: pointer; font-family: inherit; padding: 4px;
@@ -946,6 +948,8 @@
     .pos-change.short { color: #c62828; font-size: 24px; }
 
     /* 品種・サイズ・個数を選ぶ小窓 */
+    /* レジの上から商品・価格の設定を開けるように、設定の画面をいちばん上に出す（2026-12-26） */
+    .pos-overlay.set-overlay { z-index: 500; }
     .pos-step-overlay {
       display: none;
       position: fixed;
@@ -3823,6 +3827,7 @@
   // 品物の選び方：'sheet'（1画面で押した回数＝個数。2026-12-15〜）/ 'classic'（従来の 種類 → サイズ → 個数）
   let posPickMode = 'sheet';
   try { if (localStorage.getItem('posPickMode') === 'classic') posPickMode = 'classic'; } catch (e) { /* 保存できない環境は既定のまま */ }
+  let posPickEditMode = false; // 品物シートで「値段・名前を直す」を選んでいるとき（2026-12-26）
   let posPick = null;        // 開いている品物シート { catKey, title, groups:[{ gi, label }] }
   let posSaving = false;
 
@@ -3996,6 +4001,7 @@
         <div class="pos-section-head">
           <div class="pos-section-label">品物</div>
           <div>
+            ${posTileEditMode ? '' : `<button type="button" class="pos-tile-edit-link" onclick="openSettings(); setPush(setCatalog)">🏷 商品・値段</button>`}
             ${posTileEditMode ? '' : `<button type="button" class="pos-tile-edit-link" onclick="posTogglePickMode()">${posPickMode === 'sheet' ? '前の選び方に戻す' : '新しい選び方にする'}</button>`}
             <button type="button" class="pos-tile-edit-link" onclick="posToggleTileEditMode()">${posTileEditMode ? '✓ 選び終わる' : '👁 表示する品物を選ぶ'}</button>
           </div>
@@ -4185,6 +4191,7 @@
     posStepStack = [];
     posPendingItem = null;
     posPick = null;
+    posPickEditMode = false;
     document.getElementById('posStepOverlay').classList.remove('open');
   }
 
@@ -4528,13 +4535,63 @@
       return head + `<div class="pos-tile-grid pos-pick-grid">${tiles}</div>`;
     }).join('');
     const cartCount = pos.cart.length;
-    return `
-      <p class="pos-pick-hint">押すたびに1つ入ります。まとめて入れるときは「個数」</p>
+    const editBar = `
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin:-4px 0 8px;">
+        ${posPick.catKey === 'veggie' && posPick.groups.length === 1 ? `<button type="button" class="pos-tile-edit-link" onclick="posQuickAdd()">＋ サイズを追加</button>` : ''}
+        <button type="button" class="pos-tile-edit-link" style="${posPickEditMode ? 'color:#c62828;' : ''}" onclick="posPickEditMode = !posPickEditMode; posPickRefreshAny()">${posPickEditMode ? '✓ 直し終わる' : '✏️ 値段・名前を直す'}</button>
+      </div>`;
+    return `${editBar}
+      ${posPickEditMode
+        ? '<p class="pos-pick-hint" style="color:#c62828;font-weight:800;">直したい品物を押してください（値段・名前・販売をやめる）</p>'
+        : '<p class="pos-pick-hint">押すたびに1つ入ります。まとめて入れるときは「個数」</p>'}
       ${body}
       <div class="pos-pick-footer">
         <div class="pos-pick-sum">選んだ品物 ${cartCount}点<b>${formatYen(posTotal())}</b></div>
         <button type="button" class="pos-pick-done" onclick="posPickDone()">✓ 選び終わる</button>
       </div>`;
+  }
+
+  // ── レジを閉じずに商品を直す（2026-12-26追加） ──
+  // 品物シートの「✏️ 値段・名前を直す」→ 品物を押す → 商品の画面（価格・名前・売り方・販売をやめる）がレジの上に開く。
+  // 閉じるとレジに戻り、新しい値段・名前で描き直す
+  function posQuickEdit(gi, si) {
+    const g = posCurrentGroups[gi];
+    const sku = g.skus[si];
+    const ref = sku.type === 'custom' ? `c:${sku.ci.id}` : `b:${sku.it.qtyKey}`;
+    setStack = [];
+    setDraft = null;
+    document.getElementById('setOverlay').classList.add('open');
+    setPush(() => setItemDetail(ref));
+  }
+
+  // 品物シートの品名に、新しいサイズを足す（商品の追加を、売り方の質問から始める）
+  function posQuickAdd() {
+    const label = posPick.groups[0].label;
+    setStack = [];
+    openSettings();
+    setStartAdd();
+    setPickAddCategory('veggie');
+    setDraft.groupLabel = label;
+    setPush(setAddSellWay);
+  }
+
+  // 設定を閉じたあと、レジの値段と表示を新しくする
+  function posAfterSettings() {
+    if (!pos) return;
+    pos.prices = getPricesForDate(pos.date);
+    posPickRefreshAny();
+  }
+
+  function posPickRefreshAny() {
+    if (posPick && posStepStack.length === 1) {
+      posCurrentGroups = mergedGroups(posPick.catKey, pos.date);
+      posPick.groups = posPick.groups.filter(x => posCurrentGroups.some(g => g.label === x.label))
+        .map(x => ({ gi: posCurrentGroups.findIndex(g => g.label === x.label), label: x.label }));
+      if (!posPick.groups.length) { posCloseStep(); renderPos(); return; }
+      posPickRefresh();
+    } else {
+      renderPos();
+    }
   }
 
   // 品物シートを描き直す（スクロール位置はそのまま）
@@ -4548,6 +4605,7 @@
   }
 
   function posPickTap(gi, si) {
+    if (posPickEditMode) { posQuickEdit(gi, si); return; }
     const item = posPickItem(gi, si);
     // 量り売りの品物は、押すと重さを入れる画面（1つずつ量って足せる）を出す（2026-12-24〜。12/20〜は100gずつ足していた）
     if (posPickIsWeight(item)) { posStartQty(item); return; }
@@ -5026,6 +5084,7 @@
   function closeSettings() {
     setStack = [];
     document.getElementById('setOverlay').classList.remove('open');
+    posAfterSettings();
   }
 
   function setShow(title, html) {
