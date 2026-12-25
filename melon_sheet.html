@@ -1008,6 +1008,8 @@
     .pos-tile-grid.pos-pick-grid { grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
     .pos-pick-tile { position: relative; padding: 10px 4px 8px; background: #f3f9f1; }
     .pos-pick-tile .pos-tile-big { font-size: 24px; }
+    /* 値段も大きく太く（値札の金額と見比べて選べるように。2026-12-26） */
+    .pos-pick-tile .pos-tile-sub { font-size: 16px; font-weight: 800; color: #2e5c28; line-height: 1.3; }
     .pos-pick-tile.has-qty { border-color: #ef6c00; background: #fff8ef; }
     .pos-pick-badge {
       position: absolute; top: -9px; right: -6px; min-width: 28px; height: 28px; padding: 0 8px;
@@ -1612,7 +1614,8 @@
   }
 
   function customItemName(it) {
-    return `${it.group_label}${it.size_label ? ' ' + it.size_label : ''}`;
+    const size = it.size_label || '';
+    return `${it.group_label}${size ? (/^[（(]/.test(size) ? '' : ' ') + size : ''}`;
   }
 
   // kg は小数（量り売り）、それ以外は整数個で数える
@@ -3696,7 +3699,8 @@
   }
 
   function posCustomItemName(ci) {
-    return posItemName(ci.category, `${posGroupDisplay(ci.category, ci.group_label)}${ci.size_label ? ' ' + ci.size_label : ''}`);
+    const size = ci.size_label || '';
+    return posItemName(ci.category, `${posGroupDisplay(ci.category, ci.group_label)}${size ? (/^[（(]/.test(size) ? '' : ' ') + size : ''}`);
   }
 
   async function savePosTileSetting(key, fields) {
@@ -4217,18 +4221,60 @@
     };
   }
 
-  function posSkuTileLabel(sku) {
-    return sku.type === 'custom'
-      ? (sku.ci.size_label || posGroupDisplay(sku.ci.category, sku.ci.group_label))
-      : posBuiltinSizeDisplay(sku.it);
+  // ── 名前の統一ルール（2026-12-26追加） ──
+  // 品物を押したときのタイルは、どの品物でも「大きい字＝サイズ」「小さい字＝値段・中身の目安」にそろえる。
+  //   サイズがない → ほかにサイズがあれば「ふつう」、1つだけなら「1玉」「1袋」（量り売りは「量り売り」）
+  //   サイズのうしろの（約100g）などは中身の目安として、小さい字の方に出す
+  function setSplitSizeNote(label) {
+    const m = String(label || '').match(/^(.*?)\s*[（(]([^（）()]*)[）)]\s*$/);
+    return m ? { size: m[1].trim(), note: m[2].trim() } : { size: String(label || '').trim(), note: '' };
+  }
+
+  function posSkuUnit(sku) {
+    return sku.type === 'custom' ? sku.ci.unit : (sku.it.unit || '玉');
+  }
+
+  function posSkuTileLabel(sku, groupSize = 1) {
+    const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
+    const { size } = setSplitSizeNote(raw);
+    if (size) return size;
+    const unit = posSkuUnit(sku);
+    if (gramBase(unit) !== null || isKgUnit(unit)) return '量り売り';
+    return groupSize > 1 ? 'ふつう' : `1${String(unit).replace(/^×/, '')}`;
   }
 
   function posSkuTileSub(sku) {
+    const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
+    const { note } = setSplitSizeNote(raw);
+    let price;
     if (sku.type === 'custom') {
       const p = customPriceAt(sku.ci, pos.date);
-      return customPriceLabel(p.unit_price, p.bundles, sku.ci.unit);
+      price = customPriceLabel(p.unit_price, p.bundles, sku.ci.unit);
+    } else {
+      price = formatYen(pos.prices[sku.it.priceDefaultKey]);
     }
-    return formatYen(pos.prices[sku.it.priceDefaultKey]);
+    return note ? `${price}・${note}` : price;
+  }
+
+  // 品名の書き方を1つにそろえる（よくある書き方のちがい → この店の書き方）
+  const SET_CANONICAL_NAMES = {
+    'ニンジン': 'にんじん', '人参': 'にんじん', 'キャロット': 'にんじん',
+    'タマネギ': '玉ねぎ', 'たまねぎ': '玉ねぎ', '玉葱': '玉ねぎ', 'オニオン': '玉ねぎ',
+    'ジャガイモ': 'じゃがいも', 'ばれいしょ': 'じゃがいも', '馬鈴薯': 'じゃがいも',
+    'サツマイモ': 'さつまいも', '薩摩芋': 'さつまいも', 'カボチャ': 'かぼちゃ', '南瓜': 'かぼちゃ',
+    'ダイコン': '大根', 'だいこん': '大根', 'カブ': 'こかぶ', 'かぶ': 'こかぶ', '小かぶ': 'こかぶ', '小カブ': 'こかぶ', 'コカブ': 'こかぶ',
+    'きゃべつ': 'キャベツ', 'はくさい': '白菜', 'ハクサイ': '白菜', 'ホウレンソウ': 'ほうれん草', 'ほうれんそう': 'ほうれん草',
+    'コマツナ': '小松菜', 'こまつな': '小松菜', 'ミズナ': '水菜', 'みずな': '水菜', 'ネギ': 'ねぎ', '葱': 'ねぎ', '長ネギ': 'ねぎ', '長ねぎ': 'ねぎ',
+    'キュウリ': 'きゅうり', '胡瓜': 'きゅうり', 'ナス': 'なす', '茄子': 'なす', 'トウモロコシ': 'とうもろこし', 'コーン': 'とうもろこし',
+    'とまと': 'トマト', 'ぴーまん': 'ピーマン', 'ぶろっこりー': 'ブロッコリー', 'ぱくちー': 'パクチー', 'コリアンダー': 'パクチー', '香菜': 'パクチー',
+    'サトイモ': 'さといも', '里芋': 'さといも', 'クリ': '栗', 'くり': '栗', 'イチゴ': 'いちご', '苺': 'いちご', 'スイカ': 'すいか', '西瓜': 'すいか',
+  };
+  // サイズは、この中から選ぶ（空＝ふつう）
+  const SET_STANDARD_SIZES = ['', 'S', 'M', 'L', '2L', '3L', '小', '中', '大', '規格外'];
+
+  function setCanonicalName(v) {
+    const t = String(v || '').normalize('NFKC').replace(/\s+/g, '');
+    return SET_CANONICAL_NAMES[t] || t;
   }
 
   let posCurrentGroups = []; // 開いているカテゴリの「種類」一覧（mergedGroups の結果）
@@ -4457,7 +4503,7 @@
         const qty = line ? line.qty : 0;
         if (qty) count++;
         const weight = posPickIsWeight(item);
-        const label = posSkuTileLabel(sku) || g.label;
+        const label = posSkuTileLabel(sku, g.skus.length);
         return `
         <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
@@ -4560,7 +4606,7 @@
       const tiles = g.skus.map((sku, si) => {
         const item = posItemFromSku(posPick.catKey, g.label, sku);
         const current = item.key === line.key;
-        const label = posSkuTileLabel(sku) || g.label;
+        const label = posSkuTileLabel(sku, g.skus.length);
         return `
         <div class="pos-tile pos-pick-tile ${current ? 'is-current' : ''}" onclick="posSwapTo(${gi}, ${si})">
           ${current ? '<span class="pos-pick-now">いま</span>' : ''}
@@ -5303,6 +5349,12 @@
   function setAddGroup() {
     const cat = CUSTOM_CATEGORIES.find(c => c.key === setDraft.cat);
     setShow(`${cat.icon} 品名を選ぶ`, `
+      <div class="set-confirm-card" style="margin-bottom:12px;text-align:left;">
+        <div class="set-confirm-sub"><b>📏 名前のルール（だれが登録しても同じになるように）</b></div>
+        <div class="set-confirm-sub">・<b>品名</b>：野菜の名前だけ。産地・大きさ・量は入れない（例：にんじん、キャベツ、玉ねぎ）</div>
+        <div class="set-confirm-sub">・<b>サイズ</b>：決まったボタンから選ぶ（ふつう・S・M・L・2L・3L・小・中・大・規格外）</div>
+        <div class="set-confirm-sub">・<b>中身の目安</b>：量や本数（約100g、3本入り）。値段には関係しない</div>
+      </div>
       <p class="pos-step-note" style="margin:0 0 10px;">今ある品名にサイズを追加するときは、品名を選んでください</p>
       ${setTiles(setDraft.groupLabels.map((label, i) => ({
         icon: POS_GROUP_ICONS[label] || cat.icon, label, onclick: `setPickAddGroup(${i})`,
@@ -5322,10 +5374,14 @@
   }
 
   function setUseNewGroup() {
-    const v = document.getElementById('setNewGroup').value.trim();
-    if (!v) { alert('品名を入力してください'); return; }
+    const raw = document.getElementById('setNewGroup').value.trim();
+    if (!raw) { alert('品名を入力してください'); return; }
+    // 書き方をこの店の書き方にそろえる（人参 → にんじん など）
+    const v = setCanonicalName(raw);
+    if (/[0-9０-９]|kg|ｇ|g$|[SML]$|大$|小$|産$|規格外/.test(v) && !confirm(`「${v}」に、量・大きさ・産地などが入っていませんか？\n品名は野菜の名前だけにして、大きさや量は次の画面で選びます。\nこのまま登録しますか？`)) return;
+    if (v !== raw.normalize('NFKC').replace(/\s+/g, '')) alert(`品名の書き方を「${raw}」から「${v}」にそろえます。`);
     // 「こ かぶ」「ｺｶﾌﾞ」のような表記ゆれで別の品名ができないよう、同じ品名があればそちらを使う
-    const same = (setDraft.groupLabels || []).find(l => setNormalizeName(l) === setNormalizeName(v));
+    const same = (setDraft.groupLabels || []).find(l => setNormalizeName(setCanonicalName(l)) === setNormalizeName(v));
     setDraft.groupLabel = same || v;
     setPush(setAddSellWay);
   }
@@ -5397,11 +5453,14 @@
       </div>` : '';
     setShow(`${setDraft.groupLabel}：サイズ・規格`, `${existingHtml}
       <div class="set-field">
-        <label>サイズの名前（なければ空のままでOK）</label>
-        <div class="set-input-row"><input type="text" id="setSizeLabel" placeholder="例：L、規格外、小玉" value="${escHtml(setDraft.sizeName || '')}"></div>
-        <div class="set-chip-row">
-          ${['規格外', 'S', 'M', 'L', '2L', '小玉', '大玉'].map(s => `<button type="button" class="set-small-btn" onclick="document.getElementById('setSizeLabel').value='${s}'">${s}</button>`).join('')}
+        <label>サイズ（ボタンから選ぶ）</label>
+        <div class="set-chip-row" id="setSizeChips">
+          ${SET_STANDARD_SIZES.map(s => `<button type="button" class="set-small-btn ${(setDraft.sizeName || '') === s ? 'set-chip-on' : ''}" onclick="setPickSizeChip(this, '${s}')">${s || 'ふつう（サイズなし）'}</button>`).join('')}
         </div>
+        <input type="hidden" id="setSizeLabel" value="${escHtml(setDraft.sizeName || '')}">
+        <details style="margin-top:8px;"><summary style="font-size:13px;color:#888;">どれにも当てはまらないとき</summary>
+          <div class="set-input-row" style="margin-top:6px;"><input type="text" placeholder="例：特大" oninput="document.getElementById('setSizeLabel').value=this.value.trim(); document.querySelectorAll('#setSizeChips .set-small-btn').forEach(b => b.classList.remove('set-chip-on'))"></div>
+        </details>
       </div>
       ${isCount ? `
       <div class="set-field">
@@ -5415,15 +5474,21 @@
       <button type="button" class="set-next-btn" onclick="setAddSizeNext()">次へ →</button>`);
   }
 
+  function setPickSizeChip(btn, size) {
+    document.getElementById('setSizeLabel').value = size;
+    document.querySelectorAll('#setSizeChips .set-small-btn').forEach(b => b.classList.toggle('set-chip-on', b === btn));
+  }
+
   function setAddSizeNext() {
-    const sizeName = document.getElementById('setSizeLabel').value.trim();
+    const sizeName = document.getElementById('setSizeLabel').value.trim().normalize('NFKC');
+    if (!SET_STANDARD_SIZES.includes(sizeName) && !confirm(`サイズ「${sizeName}」は決まったサイズ（S・M・L・2L・3L・小・中・大・規格外）にありません。このまま使いますか？`)) return;
     const noteEl = document.getElementById('setContentNote');
     const note = noteEl ? noteEl.value.trim().replace(/^[（(]|[)）]$/g, '') : '';
     setDraft.sizeName = sizeName;
     setDraft.contentNote = note;
     // 中身の目安は、サイズ名のうしろに（）で付けて保存する（DBの項目は増やさない）
-    // サイズ名がなく目安だけのときは「1袋（約100g）」の形にそろえる
-    const size = note ? `${sizeName || `1${setDraft.unit}`}（${note}）` : sizeName;
+    // 中身の目安は、サイズのうしろに（）で付ける。サイズがなければ「（約100g）」だけ（画面では「ふつう」「1袋」と出る）
+    const size = note ? `${sizeName}（${note}）` : sizeName;
     const dup = customItems.find(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel
       && setNormalizeName(it.size_label) === setNormalizeName(size));
     if (dup) {
@@ -5834,9 +5899,11 @@
 
   async function setSaveCustomName(id) {
     const ci = setFindItem(id);
-    const group = document.getElementById('setItemGroup').value.trim();
-    const size = document.getElementById('setItemSize').value.trim();
+    const group = setCanonicalName(document.getElementById('setItemGroup').value.trim());
+    const size = document.getElementById('setItemSize').value.trim().normalize('NFKC');
     if (!group) { alert('品名を入力してください'); return; }
+    if (!SET_STANDARD_SIZES.includes(setSplitSizeNote(size).size)
+      && !confirm(`サイズ「${setSplitSizeNote(size).size}」は決まったサイズ（ふつう＝空・S・M・L・2L・3L・小・中・大・規格外）にありません。このまま保存しますか？`)) return;
     const dup = customItems.find(it => it.id !== ci.id && it.category === ci.category
       && setNormalizeName(it.group_label) === setNormalizeName(group) && setNormalizeName(it.size_label) === setNormalizeName(size));
     if (dup) { alert(`「${customItemName(dup)}」がすでにあります（${dup.active ? '販売中' : '販売停止中'}）。別の名前にするか、そちらを使ってください。`); return; }
