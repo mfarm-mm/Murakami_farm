@@ -1247,6 +1247,11 @@
       .pos-tile-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
       .pos-checkout-total { font-size: 32px; }
     }
+    /* 量り売りの決まった重さ：狭い画面でもはみ出さない（2026-12-27） */
+    .pos-tile-grid.cols-5.pos-weigh-presets { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .pos-weigh-presets .pos-tile { padding: 10px 2px; min-width: 0; }
+    .pos-weigh-presets .pos-tile-big { font-size: 17px; white-space: nowrap; }
+    .pos-weigh-presets .pos-tile-sub { font-size: 12px; }
   </style>
 </head>
 <body>
@@ -4412,14 +4417,15 @@
     posPushStep(isFirst => {
       const choices = item.isKg ? POS_KG_CHOICES : POS_QTY_CHOICES;
       const tiles = choices.map(n => `
-        <div class="pos-tile" onclick="posAddPending(${n})">
+        <div class="pos-tile" onclick="${item.isKg ? `posWeighQuickAdd(${n})` : `posAddPending(${n})`}">
           <span class="pos-tile-big">${n}</span>
           <span class="pos-tile-sub">${item.unit}</span>
         </div>`).join('');
       posShowStep(`${item.name}：${item.isKg ? '重さ' : '個数'}を選ぶ`, `
         ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}${item.isKg ? '/kg' : ''}${item.bundles && item.bundles.length ? `　まとめ買い：${escHtml(bundleLabel(item.bundles, item.unit))}（自動で一番安い組み合わせにします）` : ''}</p>
         ${item.isKg ? posWeighBlockHtml(item) : ''}
-        <div class="pos-tile-grid cols-5">${tiles}</div>
+        ${item.isKg ? '<p class="pos-step-note" style="margin:0 0 6px;">決まった重さなら、押すたびに上に1つずつ足されます</p>' : ''}
+        <div class="pos-tile-grid cols-5 ${item.isKg ? 'pos-weigh-presets' : ''}">${tiles}</div>
         <div class="pos-direct-row">
           <input type="number" id="posDirectQty" inputmode="decimal" min="0" step="${item.isKg ? '0.1' : '1'}" placeholder="それ以外は直接入力">
           <button type="button" onclick="posAddPendingDirect()">${posPick ? '決定' : '追加'}</button>
@@ -4454,6 +4460,12 @@
     el.value = '';
     el.focus();
     posWeighRender();
+  }
+  // 決まった重さのボタン：押すたびに1つ足す（2026-12-27〜。以前は押すとその重さで決定していた）
+  function posWeighQuickAdd(v) {
+    posWeighPieces.push(v);
+    posWeighRender();
+    document.getElementById('posWeighDone')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   function posWeighRemove(i) {
     posWeighPieces.splice(i, 1);
@@ -4500,21 +4512,16 @@
       const tiles = POS_QTY_CHOICES.map(n => {
         const g = Math.round(n * base);
         return `
-        <div class="pos-tile" onclick="posAddPending(${n})">
-          <span class="pos-tile-big" style="${String(g).length >= 4 ? 'font-size:20px;' : 'font-size:24px;'}">${g}g</span>
+        <div class="pos-tile" onclick="posWeighQuickAdd(${g})">
+          <span class="pos-tile-big">${g}g</span>
           <span class="pos-tile-sub">${formatYen(Math.round(n * item.price))}</span>
         </div>`;
       }).join('');
       posShowStep(`${item.name}：重さを入れる`, `
         ${posCurrentQtyNote(item)}<p class="pos-step-note" style="margin:0 0 10px;">単価 ${formatYen(item.price)}/${base}g</p>
         ${posWeighBlockHtml(item)}
-        <p class="pos-step-note" style="margin:0 0 6px;">決まった重さなら、こちらから選べます</p>
-        <div class="pos-tile-grid cols-5">${tiles}</div>
-        <div class="pos-direct-row">
-          <input type="number" id="posDirectQty" inputmode="numeric" min="0" step="1" placeholder="それ以外は直接入力（g）">
-          <span class="pos-gram-suffix">g</span>
-          <button type="button" onclick="posAddPendingDirect()">${posPick ? '決定' : '追加'}</button>
-        </div>`, isFirst);
+        <p class="pos-step-note" style="margin:0 0 6px;">決まった重さなら、押すたびに上に1つずつ足されます</p>
+        <div class="pos-tile-grid cols-5 pos-weigh-presets">${tiles}</div>`, isFirst);
     });
   }
 
@@ -4522,7 +4529,7 @@
   function posCurrentQtyNote(item) {
     if (!posPick) return '';
     const line = pos.cart.find(l => l.key === item.key);
-    return line ? `<p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#a84600;">いま：${escHtml(posQtyLabel(line))}　→ 選んだ数に変わります</p>` : '';
+    return line ? `<p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#a84600;">いま：${escHtml(posQtyLabel(line))}　→ ${item.gramBase || item.isKg ? '決定した重さに変わります' : '選んだ数に変わります'}</p>` : '';
   }
 
   function posAddPending(n) {
