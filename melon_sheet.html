@@ -5883,8 +5883,10 @@
           const it = sku.it;
           list.push({
             ref: `b:${it.qtyKey}`, cat: c.key, groupLabel: g.label, sku,
-            name: `${posGroupDisplay(c.key, g.label)}${posBuiltinSizeDisplay(it) ? ' ' + posBuiltinSizeDisplay(it) : ''}`,
-            unit: it.unit || '玉', priceLabel: `${formatYen(prices[it.priceDefaultKey])}/${gramBase(it.unit) !== null ? perUnitLabel(it.unit) : (it.unit || '玉')}`, stopped: builtinStopped(it),
+            name: (() => { const sz = setSizeForName(posBuiltinSizeDisplay(it), g.label); return `${posGroupDisplay(c.key, g.label)}${sz ? (/^[（(［]/.test(sz) ? '' : ' ') + sz : ''}`; })(),
+            unit: it.unit || '玉',
+            priceLabel: `${formatYen(prices[it.priceDefaultKey])}/${gramBase(it.unit) !== null ? perUnitLabel(it.unit) : setBoxWeight(it.unit) ? `${setBoxWeight(it.unit)}入り1つ` : String(it.unit || '玉').replace(/^×/, '')}`,
+            stopped: builtinStopped(it),
           });
         } else {
           const ci = sku.ci;
@@ -5912,10 +5914,17 @@
     return String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
   }
 
+  // 元からある品物の「×10kg」のような単位：10kg入りを1つずつ数える（量り売りではない）
+  function setBoxWeight(unit) {
+    const m = String(unit || '').normalize('NFKC').replace(/\s/g, '').match(/^[×xX*]?(\d+(?:\.\d+)?kg)$/i);
+    return m ? m[1] : '';
+  }
+
   function setSellWayLabel(unit) {
     const base = gramBase(unit);
     if (base !== null) return `量り売り（${base}gあたり）`;
     if (isKgUnit(unit)) return '量り売り（1kgあたり）';
+    if (setBoxWeight(unit)) return `1つずつ（1つ＝${setBoxWeight(unit)}入り）`;
     return `1${String(unit).replace(/^×/, '')}ずつ`;
   }
 
@@ -5981,6 +5990,10 @@
         <button type="button" class="set-menu-btn" onclick="setStartChangeUnit('${x.sku.ci.id}')">
           <span class="set-menu-icon">⚖️</span><span><b>売り方・単位を変える</b><small>「100gあたり」を「1袋ずつ」に直す、など。変えたあと新しい価格を入れます</small></span>
         </button>` : ''}
+        ${!isCustom && !canMoveToWeight && !x.stopped ? `
+        <button type="button" class="set-menu-btn" onclick="setMoveBuiltinToCustom('${ref}')">
+          <span class="set-menu-icon">⚖️</span><span><b>売り方・単位を変えられるようにする</b><small>最初から入っていた商品なので、このままでは売り方を変えられません。ほかの商品と同じ形で登録し直し（いまの価格と区分を引き継ぎ）、この商品は販売停止にします</small></span>
+        </button>` : ''}
         ${canMoveToWeight ? `
         <button type="button" class="set-menu-btn" onclick="setMoveBuiltinToWeight('${ref}')">
           <span class="set-menu-icon">⚖️</span><span><b>重さを自由に入れられるようにする</b><small>いまは100g単位でしか入れられません。量り売りの商品として登録し直し（いまの価格を引き継ぎ）、この商品は販売停止にします</small></span>
@@ -6008,12 +6021,18 @@
     if (!x) { setBack(); return; }
     if (x.sku.type === 'builtin') {
       const it = x.sku.it;
+      const bp = setParseSize(posBuiltinSizeDisplay(it), x.groupLabel);
       setShow('✏️ 名前を変える', `
         <div class="set-field">
-          <label>サイズの名前（会計に出る名前）</label>
-          <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(posBuiltinSizeDisplay(it))}"></div>
-          <p class="pos-step-note">元の名前：${escHtml(it.label || '（なし）')}。表の列名・Excelは元の名前のままです。品名（${escHtml(x.groupLabel)}）を変えるときは、ホームの「会計に出る商品名を変える」から</p>
+          <label>サイズ（ふつうなら空。S・M・L・2L・3L・小・中・大・カット、箱の重さ 10kg など）</label>
+          <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(bp.size)}"></div>
         </div>
+        <div class="set-field">
+          <label>中身の目安（例：約100g、5本入り）</label>
+          <div class="set-input-row"><input type="text" id="setItemNote" value="${escHtml(bp.note)}"></div>
+        </div>
+        ${setGradeFieldHtml(bp.grade)}
+        <p class="pos-step-note">元の名前：${escHtml(it.label || '（なし）')}。表の列名・Excelは元の名前のままです。品名（${escHtml(x.groupLabel)}）を変えるときは、ホームの「会計に出る商品名を変える」から</p>
         <button type="button" class="set-next-btn" onclick="setSaveBuiltinSizeName('${ref}')">保存する</button>`);
       return;
     }
@@ -6038,7 +6057,9 @@
 
   async function setSaveBuiltinSizeName(ref) {
     const x = setCatalogFind(ref);
-    const name = document.getElementById('setItemSize').value.trim();
+    const typed = setParseSize(document.getElementById('setItemSize').value.trim(), x.groupLabel);
+    const note = document.getElementById('setItemNote').value.trim().replace(/^[（(]|[)）]$/g, '');
+    const name = setComposeSize(typed.size, note || typed.note, document.getElementById('setGradeValue').value || typed.grade);
     await savePosNameSetting(`sku:${x.sku.it.qtyKey}`, !name || name === x.sku.it.label ? null : name);
     setBack();
   }
@@ -6114,6 +6135,48 @@
     }
     alert('登録しました。会計や表の入力画面では、重さ（g）をそのまま入れられます。');
     setBack();
+  }
+
+  // 元からある品物（×10kg など）を、ほかと同じ形の商品として登録し直す（売り方・単位・名前・区分を自由に直せるようにする）
+  async function setMoveBuiltinToCustom(ref) {
+    const x = setCatalogFind(ref);
+    const it = x.sku.it;
+    const price = getPricesForDate(shiftedDateStr(0))[it.priceDefaultKey];
+    const p = setParseSize(posBuiltinSizeDisplay(it), x.groupLabel);
+    const box = setBoxWeight(it.unit);
+    const unit = box ? '箱' : String(it.unit || '玉').replace(/^×/, '');
+    const size = setComposeSize(p.size || box, p.note, p.grade);
+    const shown = `${x.groupLabel}${size ? (/^[（(［]/.test(size) ? '' : ' ') + size : ''}`;
+    if (price == null) { alert('いまの価格が入っていないため、登録し直せません。先に価格を入れてください。'); return; }
+    if (!confirm(`「${x.name}」を、ほかの商品と同じ形で登録し直します。\n新しい商品：${shown}（1${unit}ずつ ${formatYen(price)}）\n今の商品は販売停止にします（これまでの記録は残ります）。\n登録し直したあとは、売り方・単位・名前・区分を自由に直せます。よろしいですか？`)) return;
+    const today = shiftedDateStr(0);
+    const exists = customItems.find(ci => ci.category === x.cat && ci.group_label === x.groupLabel && setNormalizeName(ci.size_label) === setNormalizeName(size));
+    let newId = exists ? exists.id : null;
+    try {
+      if (!exists) {
+        const { data: item, error } = await supabaseClient.from('ec_items').insert({
+          category: x.cat, group_label: x.groupLabel, size_label: size, unit, active: true,
+          sort_order: customItems.reduce((m, ci) => Math.max(m, ci.sort_order || 0), 0) + 1, created_by: currentProfile.id,
+        }).select().single();
+        if (error) throw error;
+        newId = item.id;
+        const { error: e2 } = await supabaseClient.from('ec_item_prices').insert({ item_id: item.id, start_date: today, unit_price: price, bundles: [], created_by: currentProfile.id });
+        if (e2) throw e2;
+      } else if (!exists.active) {
+        const { error } = await supabaseClient.from('ec_items').update({ active: true }).eq('id', exists.id);
+        if (error) throw error;
+      }
+      await savePosTileSetting(`sku:${it.qtyKey}`, { hidden: true });
+      await loadCustomItems();
+      renderCustomItemTable();
+    } catch (err) {
+      console.error(err);
+      alert('登録に失敗しました');
+      return;
+    }
+    // 新しい商品の画面を開く（戻ると一覧）
+    setStack = [setHome, setCatalog];
+    setPush(() => setItemDetail(`c:${newId}`));
   }
 
   // ══ 売れた品物の振り返り（2026-12-20追加） ══════════════════════
