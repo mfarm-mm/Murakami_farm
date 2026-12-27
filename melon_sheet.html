@@ -1247,6 +1247,10 @@
       .pos-tile-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
       .pos-checkout-total { font-size: 32px; }
     }
+    /* 並び順を変えているとき（2026-12-27） */
+    .pos-pick-tile.is-ordering { border-style: dashed; cursor: default; }
+    .pos-order-tools button { font-size: 18px; padding: 6px 4px; flex: 1; max-width: none; }
+    .pos-order-tools button:disabled { opacity: .3; }
     /* 量り売りの決まった重さ：狭い画面でもはみ出さない（2026-12-27） */
     .pos-tile-grid.cols-5.pos-weigh-presets { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .pos-weigh-presets .pos-tile { padding: 10px 2px; min-width: 0; }
@@ -1718,11 +1722,46 @@
     });
     return groups.map(g => ({
       label: g.label,
-      skus: [
+      skus: posSortSkus(catKey, g.label, [
         ...g.builtinItems.map(it => ({ type: 'builtin', it })),
         ...customs.filter(c => c.group_label === g.label).map(ci => ({ type: 'custom', ci })),
-      ],
+      ]),
     })).filter(g => g.skus.length || opts.includeInactive);
+  }
+
+  // ── 品名の中のサイズの並び順（2026-12-27追加） ──
+  // pos_tile_settings の tile_key「order:カテゴリ:品名」の行に、並び順（品物の印の配列）を icon 列へJSONで入れて保存する（DBの項目は増やさない）。
+  // 並び順に入っていない品物（あとから追加したもの）は、うしろに元の順で並ぶ
+  function posSkuRef(sku) {
+    return sku.type === 'custom' ? `c:${sku.ci.id}` : `b:${sku.it.qtyKey}`;
+  }
+  function posSkuOrderKey(catKey, label) {
+    return `order:${catKey}:${label}`;
+  }
+  function posSkuOrderList(catKey, label) {
+    try { return JSON.parse(posTileSettings[posSkuOrderKey(catKey, label)]?.icon || '[]'); } catch (e) { return []; }
+  }
+  function posSortSkus(catKey, label, skus) {
+    const order = posSkuOrderList(catKey, label);
+    if (!order.length) return skus;
+    const rank = sku => { const i = order.indexOf(posSkuRef(sku)); return i < 0 ? 1e6 : i; };
+    return skus.map((sku, i) => ({ sku, i })).sort((a, b) => rank(a.sku) - rank(b.sku) || a.i - b.i).map(x => x.sku);
+  }
+
+  // サイズ順に自動で並べるときの順：ふつう → S・M・L… → 小・中・大 → 重さの軽い順 → 量り売り。同じサイズなら区分なし → 規格外 → 無選別 → 訳あり
+  function posSizeRank(sku) {
+    const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
+    const { size, grade } = setParseSize(raw, sku.type === 'custom' ? sku.ci.group_label : '');
+    const unit = sku.type === 'custom' ? sku.ci.unit : sku.it.unit;
+    const isWeight = gramBase(unit) !== null || isKgUnit(unit);
+    const named = ['', 'S', 'M', 'L', '2L', '3L', '小', '中', '大', 'カット'];
+    let r;
+    const w = String(size).match(/^(\d+(?:\.\d+)?)(kg|g)$/);
+    if (isWeight && !size) r = 3e6;
+    else if (named.includes(size)) r = named.indexOf(size);
+    else if (w) r = 100 + parseFloat(w[1]) * (w[2] === 'kg' ? 1000 : 1);
+    else r = 2e6;
+    return r * 10 + (['', ...SET_GRADES].indexOf(grade) + 1);
   }
 
   // 従来の品種（DBの列で持つ商品）の販売停止。追加商品の active と同じ扱いにする（2026-12-20追加）
@@ -3838,6 +3877,7 @@
   let posPickMode = 'sheet';
   try { if (localStorage.getItem('posPickMode') === 'classic') posPickMode = 'classic'; } catch (e) { /* 保存できない環境は既定のまま */ }
   let posPickEditMode = false; // 品物シートで「値段・名前を直す」を選んでいるとき（2026-12-26）
+  let posPickOrderMode = false; // 品物シートで「並び順を変える」を選んでいるとき（2026-12-27）
   let posPick = null;        // 開いている品物シート { catKey, title, groups:[{ gi, label }] }
   let posSaving = false;
 
@@ -4202,6 +4242,7 @@
     posPendingItem = null;
     posPick = null;
     posPickEditMode = false;
+    posPickOrderMode = false;
     document.getElementById('posStepOverlay').classList.remove('open');
   }
 
@@ -4577,16 +4618,21 @@
         const weight = posPickIsWeight(item);
         const label = posSkuTileLabel(sku, g.skus.length);
         return `
-        <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${SET_GRADE_STYLE[posSkuGrade(sku)] || ''} ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
+        <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${SET_GRADE_STYLE[posSkuGrade(sku)] || ''} ${qty ? 'has-qty' : ''} ${posPickOrderMode ? 'is-ordering' : ''}" onclick="posPickTap(${gi}, ${si})">
           ${posSkuGrade(sku) ? `<span class="pos-grade-badge">${escHtml(posSkuGrade(sku))}</span>` : ''}
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
           <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
           <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
           ${weight ? '<span class="pos-tile-sub" style="color:#a84600;font-weight:800;">⚖️ 押して重さを入れる</span>' : ''}
+          ${posPickOrderMode ? `
+          <div class="pos-pick-tools pos-order-tools">
+            <button type="button" ${si === 0 ? 'disabled' : ''} onclick="event.stopPropagation(); posMoveSku(${gi}, ${si}, -1)" aria-label="前へ">◀</button>
+            <button type="button" ${si === g.skus.length - 1 ? 'disabled' : ''} onclick="event.stopPropagation(); posMoveSku(${gi}, ${si}, 1)" aria-label="後へ">▶</button>
+          </div>` : `
           <div class="pos-pick-tools">
             ${qty ? `<button type="button" class="minus" onclick="event.stopPropagation(); posPickMinus(${gi}, ${si})">−</button>` : ''}
             <button type="button" onclick="event.stopPropagation(); posPickQty(${gi}, ${si})">${weight ? '重さ' : '個数'}</button>
-          </div>
+          </div>`}
         </div>`;
       }).join('');
       const head = posPick.groups.length > 1 ? `<div class="pos-pick-group">${escHtml(posGroupDisplay(posPick.catKey, g.label))}</div>` : '';
@@ -4596,11 +4642,15 @@
     const editBar = `
       <div style="display:flex;gap:8px;justify-content:flex-end;margin:-4px 0 8px;">
         ${posPick.catKey === 'veggie' && posPick.groups.length === 1 ? `<button type="button" class="pos-tile-edit-link" onclick="posQuickAdd()">＋ サイズを追加</button>` : ''}
-        <button type="button" class="pos-tile-edit-link" style="${posPickEditMode ? 'color:#c62828;' : ''}" onclick="posPickEditMode = !posPickEditMode; posPickRefreshAny()">${posPickEditMode ? '✓ 直し終わる' : '✏️ 値段・名前を直す'}</button>
+        ${posPickEditMode ? '' : `<button type="button" class="pos-tile-edit-link" style="${posPickOrderMode ? 'color:#c62828;' : ''}" onclick="posPickOrderMode = !posPickOrderMode; posPickRefreshAny()">${posPickOrderMode ? '✓ 並べ終わる' : '↕ 並び順'}</button>`}
+        ${posPickOrderMode ? '' : `<button type="button" class="pos-tile-edit-link" style="${posPickEditMode ? 'color:#c62828;' : ''}" onclick="posPickEditMode = !posPickEditMode; posPickRefreshAny()">${posPickEditMode ? '✓ 直し終わる' : '✏️ 値段・名前を直す'}</button>`}
       </div>`;
     return `${editBar}
       ${posPickEditMode
         ? '<p class="pos-pick-hint" style="color:#c62828;font-weight:800;">直したい品物を押してください（値段・名前・販売をやめる）</p>'
+        : posPickOrderMode
+        ? `<p class="pos-pick-hint" style="color:#c62828;font-weight:800;">◀ ▶ で前・後ろへ動かします（みんなの画面に反映）</p>
+           <div style="margin:-2px 0 10px;"><button type="button" class="set-small-btn" onclick="posAutoSortSkus()">🔢 サイズ順に自動で並べる（ふつう→S・M・L→小・中・大→軽い順→量り売り）</button></div>`
         : '<p class="pos-pick-hint">押すたびに1つ入ります。まとめて入れるときは「個数」</p>'}
       ${body}
       <div class="pos-pick-footer">
@@ -4652,6 +4702,29 @@
     }
   }
 
+  // 並び順を保存する（品名ごと・全員共通）
+  async function posSaveSkuOrder(gi, skus) {
+    const g = posCurrentGroups[gi];
+    await savePosTileSetting(posSkuOrderKey(posPick.catKey, g.label), { icon: JSON.stringify(skus.map(posSkuRef)) });
+    posPickRefreshAny();
+  }
+  function posMoveSku(gi, si, dir) {
+    const skus = [...posCurrentGroups[gi].skus];
+    const to = si + dir;
+    if (to < 0 || to >= skus.length) return;
+    [skus[si], skus[to]] = [skus[to], skus[si]];
+    posSaveSkuOrder(gi, skus);
+  }
+  async function posAutoSortSkus() {
+    for (const { gi } of posPick.groups) {
+      const skus = [...posCurrentGroups[gi].skus].map((sku, i) => ({ sku, i }))
+        .sort((a, b) => posSizeRank(a.sku) - posSizeRank(b.sku) || a.i - b.i).map(x => x.sku);
+      const g = posCurrentGroups[gi];
+      await savePosTileSetting(posSkuOrderKey(posPick.catKey, g.label), { icon: JSON.stringify(skus.map(posSkuRef)) });
+    }
+    posPickRefreshAny();
+  }
+
   // 品物シートを描き直す（スクロール位置はそのまま）
   function posPickRefresh() {
     renderPos();
@@ -4663,6 +4736,7 @@
   }
 
   function posPickTap(gi, si) {
+    if (posPickOrderMode) return;
     if (posPickEditMode) { posQuickEdit(gi, si); return; }
     const item = posPickItem(gi, si);
     // 量り売りの品物は、押すと重さを入れる画面（1つずつ量って足せる）を出す（2026-12-24〜。12/20〜は100gずつ足していた）
