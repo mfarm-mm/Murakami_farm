@@ -1014,8 +1014,13 @@
     .pos-pick-tile .pos-tile-big { font-size: 24px; }
     /* 値段も大きく太く（値札の金額と見比べて選べるように。2026-12-26） */
     .pos-pick-tile .pos-tile-sub { font-size: 16px; font-weight: 800; color: #2e5c28; line-height: 1.3; }
-    .pos-pick-tile.is-wakeari { background: #fdecea; border-color: #ef9a9a; }
-    .pos-pick-tile.is-wakeari .pos-tile-big { color: #c62828; }
+    /* 区分（規格外・無選別・訳あり）の目印（2026-12-27）。タイルの左上に同じ形のラベル */
+    .pos-grade-badge { position: absolute; top: -9px; left: -4px; font-size: 12px; font-weight: 900; border-radius: 10px; padding: 2px 8px; color: #fff; background: #546e7a; }
+    .pos-pick-tile.grade-kikakugai { border-color: #90a4ae; }
+    .pos-pick-tile.grade-museNbetsu .pos-grade-badge { background: #8d6e63; }
+    .pos-pick-tile.grade-museNbetsu { border-color: #bcaaa4; }
+    .pos-pick-tile.grade-wakeari .pos-grade-badge { background: #c62828; }
+    .pos-pick-tile.grade-wakeari { background: #fdecea; border-color: #ef9a9a; }
     .pos-pick-tile.has-qty { border-color: #ef6c00; background: #fff8ef; }
     .pos-pick-badge {
       position: absolute; top: -9px; right: -6px; min-width: 28px; height: 28px; padding: 0 8px;
@@ -1620,8 +1625,8 @@
   }
 
   function customItemName(it) {
-    const size = it.size_label || '';
-    return `${it.group_label}${size ? (/^[（(]/.test(size) ? '' : ' ') + size : ''}`;
+    const size = setSizeForName(it.size_label, it.group_label);
+    return `${it.group_label}${size ? (/^[（(［]/.test(size) ? '' : ' ') + size : ''}`;
   }
 
   // kg は小数（量り売り）、それ以外は整数個で数える
@@ -3705,8 +3710,8 @@
   }
 
   function posCustomItemName(ci) {
-    const size = ci.size_label || '';
-    return posItemName(ci.category, `${posGroupDisplay(ci.category, ci.group_label)}${size ? (/^[（(]/.test(size) ? '' : ' ') + size : ''}`);
+    const size = setSizeForName(ci.size_label, ci.group_label);
+    return posItemName(ci.category, `${posGroupDisplay(ci.category, ci.group_label)}${size ? (/^[（(［]/.test(size) ? '' : ' ') + size : ''}`);
   }
 
   async function savePosTileSetting(key, fields) {
@@ -4239,13 +4244,59 @@
     return m ? { size: m[1].trim(), note: m[2].trim() } : { size: String(label || '').trim(), note: '' };
   }
 
+  // ── 区分（規格外・無選別・訳あり）は名前に書かず、ボタンで選ぶ（2026-12-27追加） ──
+  // 保存はサイズのうしろに［ ］で付ける：例「10kg［規格外］」「L（約1kg）［訳あり］」（DBの項目は増やさない）。
+  // 以前の「5kg規格外」「10kg（規格外）」「無選別人参」のような書き方も、表示のときに区分として読み取る
+  const SET_GRADES = ['規格外', '無選別', '訳あり'];
+  const SET_GRADE_WORDS = [['規格外', '規格外'], ['無選別', '無選別'], ['訳あり', '訳あり'], ['わけあり', '訳あり'], ['ワケあり', '訳あり'], ['見切り', '訳あり'], ['B品', '訳あり']];
+
+  function setParseSize(label, groupLabel = '') {
+    let raw = String(label || '').normalize('NFKC').trim();
+    let grade = '';
+    const mk = raw.match(/\[([^\]]*)\]\s*$/);
+    if (mk) { grade = mk[1].trim(); raw = raw.slice(0, mk.index).trim(); }
+    let { size, note } = setSplitSizeNote(raw);
+    for (const [w, g] of SET_GRADE_WORDS) {
+      if (note === w) { grade = grade || g; note = ''; }
+      if (size.includes(w)) { grade = grade || g; size = size.replace(w, '').trim(); }
+    }
+    // サイズに品名が入っていたら外す（「無選別人参」→ 区分：無選別、サイズ：なし）
+    if (groupLabel) {
+      const canon = setCanonicalName(groupLabel);
+      const names = [groupLabel, ...Object.keys(SET_CANONICAL_NAMES).filter(k => SET_CANONICAL_NAMES[k] === canon), canon];
+      for (const n of names.sort((a, b) => b.length - a.length)) if (n && size.includes(n)) { size = size.replace(n, '').trim(); break; }
+    }
+    // 「規格外(10kg)」のようにサイズがなく（ ）の中が重さだけのときは、その重さをサイズとして出す
+    if (!size && /^\d+(\.\d+)?(kg|g)$/.test(note)) { size = note; note = ''; }
+    return { size, note, grade };
+  }
+
+  function setComposeSize(size, note, grade) {
+    return `${size || ''}${note ? `（${note}）` : ''}${grade ? `［${grade}］` : ''}`;
+  }
+
+  // 商品名に出すサイズの部分（区分は［ ］のまま、書き方のゆれはそろえる）
+  function setSizeForName(label, groupLabel) {
+    const p = setParseSize(label, groupLabel);
+    return setComposeSize(p.size, p.note, p.grade);
+  }
+
   function posSkuUnit(sku) {
     return sku.type === 'custom' ? sku.ci.unit : (sku.it.unit || '玉');
   }
 
+  function posSkuGroupLabel(sku) {
+    return sku.type === 'custom' ? sku.ci.group_label : '';
+  }
+
+  function posSkuGrade(sku) {
+    const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
+    return setParseSize(raw, posSkuGroupLabel(sku)).grade;
+  }
+
   function posSkuTileLabel(sku, groupSize = 1) {
     const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
-    const { size } = setSplitSizeNote(raw);
+    const { size } = setParseSize(raw, posSkuGroupLabel(sku));
     if (size) return size;
     const unit = posSkuUnit(sku);
     if (gramBase(unit) !== null || isKgUnit(unit)) return '量り売り';
@@ -4254,7 +4305,7 @@
 
   function posSkuTileSub(sku) {
     const raw = sku.type === 'custom' ? sku.ci.size_label : posBuiltinSizeDisplay(sku.it);
-    const { note } = setSplitSizeNote(raw);
+    const { note } = setParseSize(raw, posSkuGroupLabel(sku));
     let price;
     if (sku.type === 'custom') {
       const p = customPriceAt(sku.ci, pos.date);
@@ -4278,14 +4329,13 @@
     'とまと': 'トマト', 'ぴーまん': 'ピーマン', 'ぶろっこりー': 'ブロッコリー', 'ぱくちー': 'パクチー', 'コリアンダー': 'パクチー', '香菜': 'パクチー',
     'サトイモ': 'さといも', '里芋': 'さといも', 'クリ': '栗', 'くり': '栗', 'イチゴ': 'いちご', '苺': 'いちご', 'スイカ': 'すいか', '西瓜': 'すいか',
   };
-  // サイズは、この中から選ぶ（空＝ふつう）
-  // 2026-12-26：サイズではなく状態の区分として「訳あり」（古くなった・傷ありなどの値引き品）と「カット」を追加
-  const SET_STANDARD_SIZES = ['', 'S', 'M', 'L', '2L', '3L', '小', '中', '大', '規格外', '訳あり', 'カット'];
-
-  // 訳あり（値引き品）のタイルは赤で目立たせる
-  function posIsWakeari(label) {
-    return /訳あり|わけあり|ワケあり|見切り|B品/.test(String(label || ''));
+  // サイズは、この中から選ぶ（空＝ふつう）。区分（規格外・無選別・訳あり）は別のボタン（SET_GRADES）
+  const SET_STANDARD_SIZES = ['', 'S', 'M', 'L', '2L', '3L', '小', '中', '大', 'カット'];
+  // 箱の中身の重さ（2kg・5kg・10kg・500g など）はサイズとして確認なしで使える
+  function setIsStandardSize(size) {
+    return SET_STANDARD_SIZES.includes(size) || /^\d+(\.\d+)?(kg|g)$/.test(size);
   }
+  const SET_GRADE_STYLE = { '規格外': 'grade-kikakugai', '無選別': 'grade-museNbetsu', '訳あり': 'grade-wakeari' };
 
   function setCanonicalName(v) {
     const t = String(v || '').normalize('NFKC').replace(/\s+/g, '');
@@ -4520,7 +4570,8 @@
         const weight = posPickIsWeight(item);
         const label = posSkuTileLabel(sku, g.skus.length);
         return `
-        <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${posIsWakeari(label) ? 'is-wakeari' : ''} ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
+        <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${SET_GRADE_STYLE[posSkuGrade(sku)] || ''} ${qty ? 'has-qty' : ''}" onclick="posPickTap(${gi}, ${si})">
+          ${posSkuGrade(sku) ? `<span class="pos-grade-badge">${escHtml(posSkuGrade(sku))}</span>` : ''}
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
           <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
           <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
@@ -5419,7 +5470,8 @@
       <div class="set-confirm-card" style="margin-bottom:12px;text-align:left;">
         <div class="set-confirm-sub"><b>📏 名前のルール（だれが登録しても同じになるように）</b></div>
         <div class="set-confirm-sub">・<b>品名</b>：野菜の名前だけ。産地・大きさ・量は入れない（例：にんじん、キャベツ、玉ねぎ）</div>
-        <div class="set-confirm-sub">・<b>サイズ</b>：決まったボタンから選ぶ（ふつう・S・M・L・2L・3L・小・中・大・規格外）</div>
+        <div class="set-confirm-sub">・<b>サイズ</b>：決まったボタンから選ぶ（ふつう・S・M・L・2L・3L・小・中・大・カット）。箱で売るものは中身の重さ（5kg など）</div>
+        <div class="set-confirm-sub">・<b>区分</b>：規格外・無選別・訳あり は名前に書かず、ボタンで選ぶ</div>
         <div class="set-confirm-sub">・<b>中身の目安</b>：量や本数（約100g、3本入り）。値段には関係しない</div>
       </div>
       <p class="pos-step-note" style="margin:0 0 10px;">今ある品名にサイズを追加するときは、品名を選んでください</p>
@@ -5525,11 +5577,11 @@
           ${SET_STANDARD_SIZES.map(s => `<button type="button" class="set-small-btn ${(setDraft.sizeName || '') === s ? 'set-chip-on' : ''}" onclick="setPickSizeChip(this, '${s}')">${s || 'ふつう（サイズなし）'}</button>`).join('')}
         </div>
         <input type="hidden" id="setSizeLabel" value="${escHtml(setDraft.sizeName || '')}">
-        <p class="pos-step-note" style="margin-top:6px;">※ 古くなった・傷があるなどで値引きして売るものは「訳あり」。元のサイズも書きたいときは「どれにも当てはまらないとき」に「L訳あり」のように入れる（会計では赤く表示）</p>
-        <details style="margin-top:8px;"><summary style="font-size:13px;color:#888;">どれにも当てはまらないとき</summary>
-          <div class="set-input-row" style="margin-top:6px;"><input type="text" placeholder="例：特大" oninput="document.getElementById('setSizeLabel').value=this.value.trim(); document.querySelectorAll('#setSizeChips .set-small-btn').forEach(b => b.classList.remove('set-chip-on'))"></div>
+        <details style="margin-top:8px;"><summary style="font-size:13px;color:#888;">どれにも当てはまらないとき（箱の重さ 2kg・5kg・10kg など）</summary>
+          <div class="set-input-row" style="margin-top:6px;"><input type="text" placeholder="例：5kg、特大" oninput="document.getElementById('setSizeLabel').value=this.value.trim(); document.querySelectorAll('#setSizeChips .set-small-btn').forEach(b => b.classList.remove('set-chip-on'))"></div>
         </details>
       </div>
+      ${setGradeFieldHtml(setDraft.grade || '')}
       ${isCount ? `
       <div class="set-field">
         <label>中身の目安（なければ空のままでOK）</label>
@@ -5542,21 +5594,42 @@
       <button type="button" class="set-next-btn" onclick="setAddSizeNext()">次へ →</button>`);
   }
 
+  // 区分のボタン（ふつう・規格外・無選別・訳あり）。名前には書かず、ここで選ぶ
+  function setGradeFieldHtml(current) {
+    return `
+      <div class="set-field">
+        <label>区分</label>
+        <div class="set-chip-row" id="setGradeChips">
+          ${['', ...SET_GRADES].map(g => `<button type="button" class="set-small-btn ${current === g ? 'set-chip-on' : ''}" onclick="setPickGradeChip(this, '${g}')">${g || 'ふつう'}</button>`).join('')}
+        </div>
+        <input type="hidden" id="setGradeValue" value="${escHtml(current)}">
+        <p class="pos-step-note" style="margin-top:6px;">※ 規格外・無選別・訳あり（古くなった・傷ありなどの値引き品）は、名前に書かずにここで選びます。会計ではタイルにラベルが付きます</p>
+      </div>`;
+  }
+
+  function setPickGradeChip(btn, grade) {
+    document.getElementById('setGradeValue').value = grade;
+    document.querySelectorAll('#setGradeChips .set-small-btn').forEach(b => b.classList.toggle('set-chip-on', b === btn));
+  }
+
   function setPickSizeChip(btn, size) {
     document.getElementById('setSizeLabel').value = size;
     document.querySelectorAll('#setSizeChips .set-small-btn').forEach(b => b.classList.toggle('set-chip-on', b === btn));
   }
 
   function setAddSizeNext() {
-    const sizeName = document.getElementById('setSizeLabel').value.trim().normalize('NFKC');
-    if (!SET_STANDARD_SIZES.includes(sizeName) && !/^(S|M|L|2L|3L|小|中|大)訳あり$/.test(sizeName) && !confirm(`サイズ「${sizeName}」は決まったサイズ（S・M・L・2L・3L・小・中・大・規格外）にありません。このまま使いますか？`)) return;
+    // 名前に「規格外」などを書いてしまったときは、区分のほうに移す
+    const typed = setParseSize(document.getElementById('setSizeLabel').value.trim(), setDraft.groupLabel);
+    const sizeName = typed.size;
+    const grade = document.getElementById('setGradeValue').value || typed.grade;
+    if (!setIsStandardSize(sizeName) && !confirm(`サイズ「${sizeName}」は決まったサイズ（S・M・L・2L・3L・小・中・大・カット、箱の重さ）にありません。このまま使いますか？`)) return;
     const noteEl = document.getElementById('setContentNote');
     const note = noteEl ? noteEl.value.trim().replace(/^[（(]|[)）]$/g, '') : '';
     setDraft.sizeName = sizeName;
     setDraft.contentNote = note;
-    // 中身の目安は、サイズ名のうしろに（）で付けて保存する（DBの項目は増やさない）
-    // 中身の目安は、サイズのうしろに（）で付ける。サイズがなければ「（約100g）」だけ（画面では「ふつう」「1袋」と出る）
-    const size = note ? `${sizeName}（${note}）` : sizeName;
+    setDraft.grade = grade;
+    // 中身の目安はサイズのうしろに（ ）、区分は［ ］で付けて保存する（例：10kg［規格外］、（約100g））
+    const size = setComposeSize(sizeName, note, grade);
     const dup = customItems.find(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel
       && setNormalizeName(it.size_label) === setNormalizeName(size));
     if (dup) {
@@ -5951,9 +6024,14 @@
         <div class="set-input-row"><input type="text" id="setItemGroup" value="${escHtml(ci.group_label)}"></div>
       </div>
       <div class="set-field">
-        <label>サイズ・中身の目安（例：L、1袋（約100g））</label>
-        <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(ci.size_label || '')}"></div>
+        <label>サイズ（ふつうなら空。S・M・L・2L・3L・小・中・大・カット、箱の重さ 5kg など）</label>
+        <div class="set-input-row"><input type="text" id="setItemSize" value="${escHtml(setParseSize(ci.size_label, ci.group_label).size)}"></div>
       </div>
+      <div class="set-field">
+        <label>中身の目安（例：約100g、5本入り）</label>
+        <div class="set-input-row"><input type="text" id="setItemNote" value="${escHtml(setParseSize(ci.size_label, ci.group_label).note)}"></div>
+      </div>
+      ${setGradeFieldHtml(setParseSize(ci.size_label, ci.group_label).grade)}
       <p class="pos-step-note">※ これまでに登録した行の記録は、元の名前のまま残ります</p>
       <button type="button" class="set-next-btn" onclick="setSaveCustomName('${ci.id}')">保存する</button>`);
   }
@@ -5968,10 +6046,13 @@
   async function setSaveCustomName(id) {
     const ci = setFindItem(id);
     const group = setCanonicalName(document.getElementById('setItemGroup').value.trim());
-    const size = document.getElementById('setItemSize').value.trim().normalize('NFKC');
     if (!group) { alert('品名を入力してください'); return; }
-    if (!SET_STANDARD_SIZES.includes(setSplitSizeNote(size).size)
-      && !confirm(`サイズ「${setSplitSizeNote(size).size}」は決まったサイズ（ふつう＝空・S・M・L・2L・3L・小・中・大・規格外）にありません。このまま保存しますか？`)) return;
+    const typed = setParseSize(document.getElementById('setItemSize').value.trim(), group);
+    const note = document.getElementById('setItemNote').value.trim().replace(/^[（(]|[)）]$/g, '');
+    const grade = document.getElementById('setGradeValue').value || typed.grade;
+    if (!setIsStandardSize(typed.size)
+      && !confirm(`サイズ「${typed.size}」は決まったサイズ（ふつう＝空・S・M・L・2L・3L・小・中・大・カット、箱の重さ）にありません。このまま保存しますか？`)) return;
+    const size = setComposeSize(typed.size, note || typed.note, grade);
     const dup = customItems.find(it => it.id !== ci.id && it.category === ci.category
       && setNormalizeName(it.group_label) === setNormalizeName(group) && setNormalizeName(it.size_label) === setNormalizeName(size));
     if (dup) { alert(`「${customItemName(dup)}」がすでにあります（${dup.active ? '販売中' : '販売停止中'}）。別の名前にするか、そちらを使ってください。`); return; }
@@ -6080,7 +6161,9 @@
     rows.filter(e => e.paid).forEach(e => salesItemLines(e).forEach(l => {
       // 「かぼちゃ 規格外(100g)」と「かぼちゃ 規格外」のように、量り売りの (100g) の書き方だけ違うものも同じとみなす
       const isGram = gramBase(l.unit) !== null;
-      const label = isGram ? l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, '') : l.label;
+      let label = isGram ? l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, '') : l.label;
+      // 「5kg規格外」「5kg［規格外］」「5kg（規格外）」を同じとみなす
+      label = label.replace(/[［\[（(]\s*(規格外|無選別|訳あり)\s*[］\]）)]/g, '$1');
       const key = `${l.category}|${setNormalizeName(label)}|${isGram ? 'g' : l.unit}`;
       const a = map.get(key);
       if (a) { a.qty += l.qty; a.amount += l.amount; a.count++; } else map.set(key, { ...l, count: 1 });
