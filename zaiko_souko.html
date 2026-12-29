@@ -262,6 +262,12 @@
     .sign-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
     .sign-name-btn { padding: 13px 6px; border-radius: 10px; border: 1.5px solid #dce9dc; background: #f7faf6; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; word-break: break-all; }
     .sign-name-btn.selected { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .start-label { font-size: 14px; font-weight: 800; color: #555; margin: 8px 0 8px; }
+    .place-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .place-btn { padding: 18px 6px; border-radius: 12px; border: 2px solid #dce9dc; background: #f7faf6; font-size: 18px; font-weight: 900; cursor: pointer; font-family: inherit; }
+    .place-btn.selected { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .stock-place-note { font-size: 12px; margin: 6px 0 10px; }
+    .stock-place-note b { color: #a84600; }
 
     .chip-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; }
     .chip { padding: 5px 11px; border-radius: 16px; border: 1.5px solid #dce9dc; background: #f4f8f3; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
@@ -305,13 +311,25 @@
   </div>
   <div class="name-bar hidden" id="nameBar">
     <span id="nameText"></span>
-    <button type="button" class="name-change" onclick="openNameModal()" data-t="nameChange"></button>
+    <button type="button" class="name-change" onclick="showStart()" data-t="nameChange"></button>
   </div>
 </header>
 
 <main>
   <!-- ログインできないとき -->
   <div class="card message-card hidden" id="messageCard"></div>
+
+  <!-- ⓪ はじめに担当と保管場所を選ぶ（2026-12-29〜。共用スマホのため、開くたびに選ぶ） -->
+  <section id="stepStart" class="hidden">
+    <div class="card">
+      <div class="card-title" data-t="startTitle"></div>
+      <div class="start-label" data-t="nameTitle"></div>
+      <div id="namePicker"></div>
+      <div class="start-label" style="margin-top:16px" data-t="placeTitle"></div>
+      <div class="place-btns" id="placePicker"></div>
+      <button type="button" class="btn btn-primary btn-big" style="margin-top:18px" id="startBtn" onclick="startWork()"></button>
+    </div>
+  </section>
 
   <!-- ① 品目を選ぶ -->
   <section id="stepScan" class="hidden">
@@ -362,13 +380,6 @@
   </section>
 </main>
 
-<!-- 名前を選ぶ -->
-<div class="overlay" id="nameModal">
-  <div class="modal">
-    <div class="modal-title"><span data-t="nameTitle"></span><button type="button" class="modal-close hidden" id="nameModalClose" onclick="closeModal('nameModal')">✕</button></div>
-    <div id="namePicker"></div>
-  </div>
-</div>
 
 <!-- 一覧から選ぶ -->
 <div class="overlay" id="pickModal">
@@ -430,6 +441,8 @@
       errInvalidKey: 'このQRコードは使えません。<br>管理者に聞いてください。', errNoKey: '倉庫の入口のQRコードから開いてください。',
       errGeneral: 'エラーが発生しました。もう一度お試しください。', errNotEnough: '在庫が足りません。もう一度確認してください。',
       errRole: 'このアカウントでは使えません。',
+      startTitle: 'はじめに選んでください', placeTitle: '📍 保管場所', placeLabel: '場所', startBtn: 'はじめる', needBoth: '担当と場所を選んでください',
+      placeStock: '{p}の在庫', totalStock: '全体 {n}', unassigned: '場所未設定 {n}（出庫のとき、足りない分はここから引きます）',
     },
     id: {
       title: '📦 Masuk/Keluar Gudang', nameChange: 'Ganti', nameTitle: '👤 Pilih nama Anda', nameLabel: 'Oleh',
@@ -448,6 +461,8 @@
       errInvalidKey: 'Kode QR ini tidak dapat digunakan.<br>Silakan tanya admin.', errNoKey: 'Buka dari kode QR di pintu gudang.',
       errGeneral: 'Terjadi kesalahan. Coba lagi.', errNotEnough: 'Stok tidak cukup. Periksa lagi.',
       errRole: 'Akun ini tidak dapat digunakan.',
+      startTitle: 'Pilih dulu', placeTitle: '📍 Tempat simpan', placeLabel: 'Tempat', startBtn: 'Mulai', needBoth: 'Pilih nama dan tempat',
+      placeStock: 'Stok di {p}', totalStock: 'Total {n}', unassigned: 'Tanpa tempat {n} (saat keluar, kekurangan diambil dari sini)',
     },
     km: {
       title: '📦 ចូល/ចេញ ឃ្លាំង', nameChange: 'ផ្លាស់ប្ដូរ', nameTitle: '👤 សូមជ្រើសរើសឈ្មោះរបស់អ្នក', nameLabel: 'ដោយ',
@@ -466,6 +481,8 @@
       errInvalidKey: 'កូដ QR នេះមិនអាចប្រើបានទេ។<br>សូមសួរអ្នកគ្រប់គ្រង។', errNoKey: 'សូមបើកពីកូដ QR នៅមាត់ទ្វារឃ្លាំង។',
       errGeneral: 'មានបញ្ហា។ សូមព្យាយាមម្តងទៀត។', errNotEnough: 'ស្តុកមិនគ្រប់។ សូមពិនិត្យម្តងទៀត។',
       errRole: 'គណនីនេះមិនអាចប្រើបានទេ។',
+      startTitle: 'សូមជ្រើសរើសជាមុនសិន', placeTitle: '📍 កន្លែងរក្សាទុក', placeLabel: 'កន្លែង', startBtn: 'ចាប់ផ្តើម', needBoth: 'សូមជ្រើសឈ្មោះ និងកន្លែង',
+      placeStock: 'ស្តុកនៅ {p}', totalStock: 'សរុប {n}', unassigned: 'គ្មានកន្លែង {n} (ពេលដកចេញ បើមិនគ្រប់ នឹងដកពីទីនេះ)',
     },
   };
 
@@ -483,7 +500,11 @@
   let items = [];
   let signStaff = null;
   let nameTab = '';
-  let staffName = localStorage.getItem('nippoStaffName') || ''; // 作業日報・在庫管理と共通
+  // 共用スマホなので、担当と場所は開くたびに選ぶ（2026-12-29〜。以前はスマホに名前を残していた）
+  let staffName = '';
+  let place = '';
+  let places = [];      // 保管場所（zaiko_places）
+  let placeStock = {};  // { 品目ID: { 場所: 数 } }
   let opItem = null;
   let opType = '出庫';
   let pickCategory = 'ALL';
@@ -523,12 +544,9 @@
     }
 
     ready = true;
-    document.getElementById('nameBar').classList.remove('hidden');
-    renderName();
-    showStep('scan');
+    showStart();
     loadItems();
-    await loadSignStaff();
-    if (!staffName) openNameModal();
+    await Promise.all([loadSignStaff(), loadPlaces()]);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) { loadItems(); loadMyLog(); } });
   })();
 
@@ -558,6 +576,7 @@
     if (ready) {
       renderName();
       renderNamePicker();
+      renderPlacePicker();
       renderSelected();
       loadMyLog();
     }
@@ -570,6 +589,7 @@
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
     document.getElementById('pickSearch').placeholder = t('search');
     document.getElementById('manualBarcode').placeholder = t('manual');
+    document.getElementById('startBtn').textContent = t('startBtn');
     setOpType(opType);
   }
 
@@ -601,7 +621,7 @@
   function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
   function showStep(step) {
-    ['scan', 'op', 'done'].forEach(s => document.getElementById('step' + s[0].toUpperCase() + s.slice(1)).classList.toggle('hidden', s !== step));
+    ['start', 'scan', 'op', 'done'].forEach(s => document.getElementById('step' + s[0].toUpperCase() + s.slice(1)).classList.toggle('hidden', s !== step));
     window.scrollTo(0, 0);
   }
 
@@ -614,14 +634,48 @@
   }
 
   function renderName() {
-    document.getElementById('nameText').textContent = `👤 ${t('nameLabel')}：${staffName || '—'}`;
+    document.getElementById('nameText').textContent = `👤 ${staffName || '—'}　📍 ${place || '—'}`;
   }
 
-  function openNameModal() {
-    document.getElementById('nameModalClose').classList.toggle('hidden', !staffName);
+  // ── はじめに：担当と保管場所を選ぶ ─────────────────
+  function showStart() {
+    document.getElementById('nameBar').classList.add('hidden');
     renderNamePicker();
-    openModal('nameModal');
+    renderPlacePicker();
+    showStep('start');
   }
+
+  async function loadPlaces() {
+    const { data, error } = await supabaseClient.from('zaiko_places').select('name, sort_order').eq('active', true).order('sort_order');
+    if (error) console.error(error);
+    places = (data ?? []).map(r => r.name);
+    renderPlacePicker();
+  }
+
+  function renderPlacePicker() {
+    const el = document.getElementById('placePicker');
+    el.innerHTML = places.length
+      ? places.map(p => `<button type="button" class="place-btn ${p === place ? 'selected' : ''}" data-place="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')
+      : `<p class="note">${t('loading')}</p>`;
+    el.querySelectorAll('.place-btn').forEach(b => b.onclick = () => { place = b.dataset.place; renderPlacePicker(); });
+  }
+
+  function startWork() {
+    if (!staffName || !place) { alert(t('needBoth')); return; }
+    document.getElementById('nameBar').classList.remove('hidden');
+    renderName();
+    opItem = null;
+    showStep('scan');
+    loadItems();
+  }
+
+  // 品目の、この場所の在庫・場所未設定の在庫
+  function qtyHere(it) { return Number(placeStock[it.id]?.[place] ?? 0); }
+  function qtyUnassigned(it) {
+    const placed = Object.values(placeStock[it.id] || {}).reduce((a, b) => a + Number(b), 0);
+    return Math.max(0, Math.round((Number(it.quantity) - placed) * 100) / 100);
+  }
+  function qtyCanUse(it) { return qtyHere(it) + qtyUnassigned(it); }
 
   function renderNamePicker() {
     const el = document.getElementById('namePicker');
@@ -641,19 +695,23 @@
     el.querySelectorAll('.sign-tab').forEach(b => b.onclick = () => { nameTab = b.dataset.cat; renderNamePicker(); });
     el.querySelectorAll('.sign-name-btn').forEach(b => b.onclick = () => {
       staffName = b.dataset.name;
-      localStorage.setItem('nippoStaffName', staffName);
-      localStorage.setItem('nippoStaffId', b.dataset.id);
       renderName();
-      closeModal('nameModal');
+      renderNamePicker();
       loadMyLog();
     });
   }
 
   // ── 品目 ───────────────────────────────────────────
   async function loadItems() {
-    const { data, error } = await supabaseClient.from('zaiko_items').select('*').order('category').order('name');
+    const [{ data, error }, st] = await Promise.all([
+      supabaseClient.from('zaiko_items').select('*').order('category').order('name'),
+      supabaseClient.from('zaiko_stock').select('item_id, place, quantity'),
+    ]);
     if (error) { console.error(error); return; }
     items = data ?? [];
+    if (st.error) console.error(st.error);
+    placeStock = {};
+    (st.data ?? []).forEach(r => { (placeStock[r.item_id] ||= {})[r.place] = Number(r.quantity); });
     if (opItem) {
       const fresh = items.find(i => i.id === opItem.id);
       if (fresh) { opItem = fresh; renderSelected(); }
@@ -679,8 +737,10 @@
           <div class="item-sub">${escapeHtml(catOf(it))}</div>
           <div class="item-name">${escapeHtml(it.name)}</div>
         </div>
-        <div class="stock-now"><small>${t('stockNow')}</small><b>${fmtQty(it.quantity)}</b> ${escapeHtml(it.unit)}</div>
-      </div>`;
+        <div class="stock-now"><small>${escapeHtml(t('placeStock', { p: place }))}</small><b>${fmtQty(qtyHere(it))}</b> ${escapeHtml(it.unit)}
+          <small>${escapeHtml(t('totalStock', { n: fmtQty(it.quantity) + it.unit }))}</small></div>
+      </div>
+      ${qtyUnassigned(it) > 0 ? `<div class="stock-place-note"><b>${escapeHtml(t('unassigned', { n: fmtQty(qtyUnassigned(it)) + it.unit }))}</b></div>` : ''}`;
     document.getElementById('opUnit').textContent = it.unit;
     renderAfter();
   }
@@ -704,11 +764,13 @@
     const raw = document.getElementById('opQty').value;
     const qty = Number(raw);
     if (raw === '' || !isFinite(qty)) { el.textContent = ''; return; }
-    const after = Number(opItem.quantity) + (opType === '入庫' ? qty : -qty);
-    el.classList.toggle('ng', after < 0);
-    el.textContent = after < 0
-      ? t('notEnough', { n: fmtQty(opItem.quantity) + opItem.unit })
-      : t('afterQty', { a: fmtQty(opItem.quantity) + opItem.unit, b: fmtQty(after) + opItem.unit });
+    const here = qtyHere(opItem);
+    const ng = opType === '出庫' && qty > qtyCanUse(opItem);
+    const after = opType === '入庫' ? here + qty : Math.max(0, here - qty);
+    el.classList.toggle('ng', ng);
+    el.textContent = ng
+      ? t('notEnough', { n: fmtQty(qtyCanUse(opItem)) + opItem.unit })
+      : `${place}：` + t('afterQty', { a: fmtQty(here) + opItem.unit, b: fmtQty(after) + opItem.unit });
   }
 
   function backToScan() {
@@ -721,15 +783,15 @@
     const raw = document.getElementById('opQty').value;
     const qty = Number(raw);
     if (raw === '' || !isFinite(qty) || qty <= 0) { alert(t('needQty')); return; }
-    if (opType === '出庫' && qty > Number(opItem.quantity)) { alert(t('notEnough', { n: fmtQty(opItem.quantity) + opItem.unit })); return; }
-    if (!staffName) { openNameModal(); return; }
+    if (opType === '出庫' && qty > qtyCanUse(opItem)) { alert(t('notEnough', { n: fmtQty(qtyCanUse(opItem)) + opItem.unit })); return; }
+    if (!staffName || !place) { showStart(); return; }
 
     const it = opItem;
     const btn = document.getElementById('opSubmit');
     btn.disabled = true;
     showLoading(t('saving'));
-    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation', {
-      p_item_id: it.id, p_type: opType, p_qty: qty, p_staff: staffName,
+    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation_at', {
+      p_item_id: it.id, p_place: place, p_type: opType, p_qty: qty, p_staff: staffName,
     });
     hideLoading();
     btn.disabled = false;
@@ -741,7 +803,7 @@
     }
     document.getElementById('doneMsg').textContent = it.name;
     document.getElementById('doneSub').textContent = t('doneSub', {
-      type: typeLabel(opType), q: (opType === '入庫' ? '+' : '−') + fmtQty(qty) + it.unit, n: fmtQty(data) + it.unit,
+      type: `${place} ${typeLabel(opType)}`, q: (opType === '入庫' ? '+' : '−') + fmtQty(qty) + it.unit, n: fmtQty(data) + it.unit,
     });
     opItem = null;
     showStep('done');
@@ -755,7 +817,7 @@
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const { data, error } = await supabaseClient
       .from('zaiko_history')
-      .select('item_name, op_type, change_qty, unit, created_at')
+      .select('item_name, op_type, change_qty, unit, created_at, place')
       .eq('staff_name', staffName)
       .in('op_type', ['入庫', '出庫'])
       .gte('created_at', start.toISOString())
@@ -767,7 +829,7 @@
       const d = new Date(r.created_at);
       const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       const ch = Number(r.change_qty);
-      return `<div class="log-row"><span><span class="muted">${hm}</span> <span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span>${escapeHtml(r.item_name)}</span>`
+      return `<div class="log-row"><span><span class="muted">${hm}</span> <span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span>${r.place ? `<span class="muted">${escapeHtml(r.place)}</span> ` : ''}${escapeHtml(r.item_name)}</span>`
         + `<span class="log-qty">${ch > 0 ? '+' : ''}${fmtQty(ch)}${escapeHtml(r.unit)}</span></div>`;
     }).join('');
   }
@@ -797,7 +859,7 @@
           <div class="item-card ${isLow(it) ? 'low' : ''}" data-id="${it.id}">
             ${thumbHtml(it.image_url, 'sm')}
             <div class="item-main"><div class="item-sub">${escapeHtml(catOf(it))}</div><div class="item-name" style="font-size:15px">${escapeHtml(it.name)}</div></div>
-            <div class="item-qty"><b style="font-size:18px">${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
+            <div class="item-qty"><b style="font-size:18px">${fmtQty(qtyHere(it))}</b><small>${escapeHtml(it.unit)}</small><br><small class="muted">${escapeHtml(t('totalStock', { n: fmtQty(it.quantity) }))}</small></div>
           </div>`).join('')
         : `<p class="note">${t('noMatch')}</p>`;
     document.querySelectorAll('#pickList .item-card').forEach(el => el.onclick = () => selectItem(items.find(i => i.id === el.dataset.id)));
@@ -810,7 +872,7 @@
   }
 
   async function openScanner() {
-    if (!staffName) { openNameModal(); return; }
+    if (!staffName || !place) { showStart(); return; }
     document.getElementById('manualBarcode').value = '';
     openModal('scanModal');
     const status = document.getElementById('scanStatus');
