@@ -214,6 +214,10 @@
     .empty { text-align: center; color: #999; font-size: 14px; padding: 30px 10px; background: #fff; border-radius: 12px; }
 
     /* ── 入出庫 ── */
+    .place-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .place-btn { padding: 12px 6px; border-radius: 10px; border: 2px solid #dce9dc; background: #f7faf6; font-size: 16px; font-weight: 900; cursor: pointer; font-family: inherit; }
+    .place-btn.selected { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .place-breakdown { display: block; font-size: 11px; color: #777; font-weight: 700; margin-top: 2px; white-space: nowrap; }
     .op-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
     .op-type {
       border: 2px solid #dce9dc;
@@ -443,6 +447,10 @@
   <!-- ── 入出庫 ── -->
   <section class="view" id="view-op">
     <div class="card">
+      <div class="field">
+        <label>📍 保管場所</label>
+        <div class="place-btns" id="opPlaces"></div>
+      </div>
       <div class="op-types">
         <button type="button" class="op-type in" data-type="入庫" onclick="setOpType('入庫')"><span class="ic">➕</span><span data-t="opIn"></span></button>
         <button type="button" class="op-type out" data-type="出庫" onclick="setOpType('出庫')"><span class="ic">➖</span><span data-t="opOut"></span></button>
@@ -806,6 +814,9 @@
   let lowOnly = false;
   let opType = '入庫';
   let opItemId = null;
+  let places = [];
+  let placeStock = {};
+  let opPlace = localStorage.getItem('zaikoOpPlace') || '';
   let editingId = null;       // null＝新規登録
   let photoBlob = null;       // 新しく撮った写真（縮小済み）
   let photoUrl = '';          // 保存済みの写真URL（修正時）
@@ -905,6 +916,8 @@
   function errMessage(err) {
     const m = (err && (err.message || err.error_description)) || String(err);
     if (m.includes('not_enough_stock')) return t('notEnoughShort');
+    if (m.includes('below_place_stock')) return '場所ごとの在庫の合計より少なくはできません。「入出庫」で場所を選んで棚卸してください';
+    if (m.includes('bad_place')) return '保管場所を選んでください';
     if (m.includes('staff_required')) return t('needName2');
     if (m.includes('name_required')) return t('needName');
     if (m.includes('bad_quantity')) return t('needQty');
@@ -1002,6 +1015,17 @@
       return;
     }
     items = data ?? [];
+    const [st, pl] = await Promise.all([
+      supabaseClient.from('zaiko_stock').select('item_id, place, quantity'),
+      supabaseClient.from('zaiko_places').select('name, sort_order').eq('active', true).order('sort_order'),
+    ]);
+    if (st.error) console.error(st.error);
+    if (pl.error) console.error(pl.error);
+    placeStock = {};
+    (st.data ?? []).forEach(r => { (placeStock[r.item_id] ||= {})[r.place] = Number(r.quantity); });
+    places = (pl.data ?? []).map(r => r.name);
+    if (!places.includes(opPlace)) opPlace = places[0] || '';
+    renderOpPlaces();
     renderCategoryChips();
     renderCategorySuggest();
     renderList();
@@ -1063,6 +1087,7 @@
           </div>
           <div class="item-qty">
             <b>${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small>
+            ${placeBreakdown(it) ? `<span class="place-breakdown">${escapeHtml(placeBreakdown(it))}</span>` : ''}
             ${isLow(it) ? `<span class="low-tag">${t('lowTag')}</span>` : ''}
           </div>
           <button type="button" class="edit-btn" onclick="event.stopPropagation(); editItem('${it.id}')">✏️</button>
@@ -1070,10 +1095,38 @@
     `).join('');
   }
 
+  // ── 保管場所（2026-12-29追加） ───────────────────────
+  // 在庫は場所ごと（zaiko_stock）。合計（zaiko_items.quantity）− 場所ごとの合計 ＝ 場所未設定
+  function qtyAt(it, p) { return Number(placeStock[it.id]?.[p] ?? 0); }
+  function qtyUnassigned(it) {
+    const placed = Object.values(placeStock[it.id] || {}).reduce((a, b) => a + Number(b), 0);
+    return Math.max(0, Math.round((Number(it.quantity) - placed) * 100) / 100);
+  }
+  function placeBreakdown(it) {
+    const parts = places.filter(p => qtyAt(it, p) > 0).map(p => `${p} ${fmtQty(qtyAt(it, p))}`);
+    if (qtyUnassigned(it) > 0) parts.push(`未設定 ${fmtQty(qtyUnassigned(it))}`);
+    return parts.join('・');
+  }
+  function renderOpPlaces() {
+    const el = document.getElementById('opPlaces');
+    if (!el) return;
+    el.innerHTML = places.map(p => `<button type="button" class="place-btn ${p === opPlace ? 'selected' : ''}" data-place="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')
+      || '<p class="note">保管場所が登録されていません（migration_2026-12-29_zaiko_places.sql）</p>';
+    el.querySelectorAll('.place-btn').forEach(b => b.onclick = () => {
+      opPlace = b.dataset.place;
+      localStorage.setItem('zaikoOpPlace', opPlace);
+      renderOpPlaces();
+      const it = items.find(i => i.id === opItemId);
+      if (opType === '棚卸' && it) document.getElementById('opQty').value = fmtQty(qtyAt(it, opPlace));
+      renderOpSelected();
+    });
+  }
+
   // ── 入出庫 ─────────────────────────────────────────
   function goOperation(id) {
     opItemId = id;
-    document.getElementById('opQty').value = opType === '棚卸' ? fmtQty(items.find(i => i.id === id)?.quantity ?? 0) : 1;
+    const it = items.find(i => i.id === id);
+    document.getElementById('opQty').value = opType === '棚卸' ? fmtQty(it ? qtyAt(it, opPlace) : 0) : 1;
     showView('op');
   }
 
@@ -1084,7 +1137,7 @@
     document.getElementById('opQtyLabel').textContent = t(type === '棚卸' ? 'qtyLabelSet' : 'qtyLabel');
     document.getElementById('opSubmit').textContent = t(type === '入庫' ? 'submitIn' : type === '出庫' ? 'submitOut' : 'submitSet');
     const item = items.find(i => i.id === opItemId);
-    if (type === '棚卸' && item) document.getElementById('opQty').value = fmtQty(item.quantity);
+    if (type === '棚卸' && item) document.getElementById('opQty').value = fmtQty(qtyAt(item, opPlace));
     else if (type !== '棚卸' && Number(document.getElementById('opQty').value) <= 0) document.getElementById('opQty').value = 1;
     renderAfterPreview();
   }
@@ -1109,7 +1162,7 @@
     document.getElementById('opSearch').value = '';
     document.getElementById('opSuggest').classList.add('hidden');
     closeModal('pickModal');
-    if (opType === '棚卸') document.getElementById('opQty').value = fmtQty(items.find(i => i.id === id)?.quantity ?? 0);
+    if (opType === '棚卸') { const it = items.find(i => i.id === id); document.getElementById('opQty').value = fmtQty(it ? qtyAt(it, opPlace) : 0); }
     renderOpSelected();
   }
 
@@ -1125,8 +1178,10 @@
           <div class="item-sub">${escapeHtml(catOf(it))}${it.barcode ? '｜' + escapeHtml(it.barcode) : ''}</div>
           <div class="item-name">${escapeHtml(it.name)}</div>
         </div>
-        <div class="item-qty"><span class="muted">${t('stockNow')}</span><br><b>${fmtQty(it.quantity)}</b><small>${escapeHtml(it.unit)}</small></div>
-      </div>`;
+        <div class="item-qty"><span class="muted">${escapeHtml(opPlace)}の在庫</span><br><b>${fmtQty(qtyAt(it, opPlace))}</b><small>${escapeHtml(it.unit)}</small>
+          <span class="place-breakdown">全体 ${fmtQty(it.quantity)}${escapeHtml(it.unit)}</span></div>
+      </div>
+      ${placeBreakdown(it) ? `<p class="note" style="margin-top:6px">内訳：${escapeHtml(placeBreakdown(it))}${qtyUnassigned(it) > 0 ? '（出庫のとき、足りない分は「未設定」から引きます）' : ''}</p>` : ''}`;
     renderAfterPreview();
   }
 
@@ -1137,9 +1192,11 @@
     renderAfterPreview();
   }
 
+  // その場所の、操作後の数（出庫で足りないときはマイナス）
   function calcAfter(it, qty) {
-    if (opType === '入庫') return Number(it.quantity) + qty;
-    if (opType === '出庫') return Number(it.quantity) - qty;
+    const here = qtyAt(it, opPlace);
+    if (opType === '入庫') return here + qty;
+    if (opType === '出庫') return qty > here + qtyUnassigned(it) ? -1 : Math.max(0, here - qty);
     return qty;
   }
 
@@ -1151,8 +1208,8 @@
     const after = calcAfter(it, qty);
     el.classList.toggle('ng', after < 0);
     el.textContent = after < 0
-      ? t('notEnough', { n: fmtQty(it.quantity) + it.unit })
-      : `${fmtQty(it.quantity)}${it.unit} ${t('afterQty', { n: fmtQty(after) + it.unit })}`;
+      ? t('notEnough', { n: fmtQty(qtyAt(it, opPlace) + qtyUnassigned(it)) + it.unit })
+      : `${opPlace}：${fmtQty(qtyAt(it, opPlace))}${it.unit} ${t('afterQty', { n: fmtQty(after) + it.unit })}`;
   }
 
   async function submitOperation() {
@@ -1161,19 +1218,20 @@
     const raw = document.getElementById('opQty').value;
     const qty = Number(raw);
     if (raw === '' || !isFinite(qty) || qty < 0 || (opType !== '棚卸' && qty === 0)) { alert(t('needQty')); return; }
-    if (calcAfter(it, qty) < 0) { alert(t('notEnough', { n: fmtQty(it.quantity) + it.unit })); return; }
+    if (!opPlace) { alert('保管場所を選んでください'); return; }
+    if (calcAfter(it, qty) < 0) { alert(t('notEnough', { n: fmtQty(qtyAt(it, opPlace) + qtyUnassigned(it)) + it.unit })); return; }
     if (!requireName(submitOperation)) return;
 
     const btn = document.getElementById('opSubmit');
     btn.disabled = true;
     showLoading(t('saving'));
-    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation', {
-      p_item_id: it.id, p_type: opType, p_qty: qty, p_staff: staffName,
+    const { data, error } = await supabaseClient.rpc('zaiko_stock_operation_at', {
+      p_item_id: it.id, p_place: opPlace, p_type: opType, p_qty: qty, p_staff: staffName,
     });
     hideLoading();
     btn.disabled = false;
     if (error) { console.error(error); alert(errMessage(error)); await loadItems(); return; }
-    showToast(t('doneOp', { name: it.name, type: typeLabel(opType), n: fmtQty(data) + it.unit }));
+    showToast(t('doneOp', { name: it.name, type: `${opPlace} ${typeLabel(opType)}`, n: fmtQty(data) + it.unit }));
     statsRows = null;
     opItemId = null;
     document.getElementById('opQty').value = 1;
@@ -1497,7 +1555,7 @@
       return `
         <div class="log-row">
           <div style="min-width:0">
-            <div><span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span><span class="log-name">${escapeHtml(r.item_name)}</span></div>
+            <div><span class="log-type t-${r.op_type}">${escapeHtml(typeLabel(r.op_type))}</span>${r.place ? `<span class="muted">📍${escapeHtml(r.place)} </span>` : ''}<span class="log-name">${escapeHtml(r.item_name)}</span></div>
             <div class="log-meta">${fmtDateTime(r.created_at)}・${t('staffLabel')}: ${escapeHtml(r.staff_name)}</div>
           </div>
           <div class="log-qty">${chText}${escapeHtml(r.unit)}<small>→ ${fmtQty(r.after_qty)}${escapeHtml(r.unit)}</small></div>
@@ -1541,8 +1599,8 @@
     try {
       const rows = await fetchAllHistory();
       downloadCsv(`在庫の記録_${todayStr()}.csv`, [
-        ['日時', '種類', 'グループ', '品目', 'バーコード', '増減', '操作後の在庫', '単位', '担当'],
-        ...rows.map(r => [fmtDateTime(r.created_at), r.op_type, r.category, r.item_name, r.barcode, fmtQty(r.change_qty), fmtQty(r.after_qty), r.unit, r.staff_name]),
+        ['日時', '種類', '保管場所', 'グループ', '品目', 'バーコード', '増減', '操作後の在庫（全体）', '単位', '担当'],
+        ...rows.map(r => [fmtDateTime(r.created_at), r.op_type, r.place || '', r.category, r.item_name, r.barcode, fmtQty(r.change_qty), fmtQty(r.after_qty), r.unit, r.staff_name]),
       ]);
     } catch (err) { alert(errMessage(err)); }
     hideLoading();
@@ -1550,8 +1608,8 @@
 
   function downloadItemsCsv() {
     downloadCsv(`在庫一覧_${todayStr()}.csv`, [
-      ['グループ', '品目', 'バーコード', '在庫数', '単位', '残りわずかの数', 'メモ', '最終更新', '更新した人'],
-      ...items.map(i => [i.category, i.name, i.barcode, fmtQty(i.quantity), i.unit, fmtQty(i.min_qty), i.note, fmtDateTime(i.updated_at), i.updated_by]),
+      ['グループ', '品目', 'バーコード', '在庫数（全体）', ...places, '場所未設定', '単位', '残りわずかの数', 'メモ', '最終更新', '更新した人'],
+      ...items.map(i => [i.category, i.name, i.barcode, fmtQty(i.quantity), ...places.map(p => fmtQty(qtyAt(i, p))), fmtQty(qtyUnassigned(i)), i.unit, fmtQty(i.min_qty), i.note, fmtDateTime(i.updated_at), i.updated_by]),
     ]);
   }
 
