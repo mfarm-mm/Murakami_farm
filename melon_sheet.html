@@ -1504,8 +1504,14 @@
 <script>
 
   const params = new URLSearchParams(window.location.search);
-  const YEAR = parseInt(params.get('y'), 10);
-  const MONTH = parseInt(params.get('m'), 10);
+  // レジ専用（pos.html から ?only=1 で開く。2026-12-31追加）：今日の月の表を、会計画面から開く。
+  // 表（注文の一覧）は会計を閉じるまで作らない・お客様の一覧などは会計画面が出たあとに読む
+  const POS_ONLY = params.get('only') === '1';
+  const JST_TODAY = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const YEAR = parseInt(params.get('y'), 10) || (POS_ONLY ? Number(JST_TODAY.substring(0, 4)) : NaN);
+  const MONTH = parseInt(params.get('m'), 10) || (POS_ONLY ? Number(JST_TODAY.substring(5, 7)) : NaN);
+  let entriesReady = null;   // 注文の行を読み終わると解決する（会計の記録の前に待つ）
+  let tableDirty = false;    // レジ専用で、会計中に作るのを後回しにした表があるか
 
   let currentProfile = null;
   let sheetId = null;
@@ -2082,6 +2088,9 @@
   }
 
   function renderTable() {
+    // レジ専用で会計画面を開いている間は、重い表を作らない（閉じたときに作る）
+    if (POS_ONLY && document.getElementById('posOverlay').classList.contains('open')) { tableDirty = true; return; }
+    tableDirty = false;
     document.getElementById('loadingState').style.display = 'none';
     const table = document.getElementById('entryTable');
     const displayEntries = getDisplayEntries();
@@ -3925,6 +3934,7 @@
     posCloseStep();
     document.getElementById('posOverlay').classList.remove('open');
     pos = null;
+    if (tableDirty) renderTable();
   }
 
   // ── 会計を分ける（2026-12-24追加） ──
@@ -5102,6 +5112,8 @@
   }
 
   async function posComplete() {
+    // 注文の行をまだ読み込み中なら待つ（行の並び順を正しく付けるため）
+    if (entriesReady) await entriesReady;
     if (posSaving) return;
     posSaving = true;
     const btn = document.getElementById('posCompleteBtn');
@@ -6360,9 +6372,11 @@
 
     document.getElementById('userName').textContent = currentProfile.name;
     document.getElementById('sheetTitle').textContent = `🍈 ${monthLabel(YEAR, MONTH)} インスタ・EC注文管理表`;
+    if (POS_ONLY) document.title = 'レジ - 村上農園';
     applyColumnVisibility();
 
-    await loadCustomers();
+    // 2026-12-31：1つずつ順番に読んでいたのを、まとめて同時に読むようにした（古いタブレットで開くのが遅かったため）
+    const customersP = loadCustomers();
 
     try {
       sheetId = await ensureSheet();
@@ -6372,19 +6386,20 @@
       return;
     }
 
-    await loadProductVisibility();
+    // 会計に要るもの（商品・価格・タイルの設定）を先に読む
+    await Promise.all([loadProductVisibility(), loadCustomItems(), loadPosTileSettings(), loadPosNameSettings(), loadPricePeriods()]);
     renderProductToggles();
-    await loadCustomItems();
-    await loadPosTileSettings();
-    await loadPosNameSettings();
-    await loadPricePeriods();
-    await loadEntries();
 
-    // 読み込みが終わる前に店頭会計を開いていた場合、品物の表示・非表示や追加商品が反映されていないので描き直す（2026-12-20）
-    if (document.getElementById('posOverlay').classList.contains('open')) renderPos();
+    // 別の月の表から「店頭会計」を押して今月の表に移動してきた場合・レジ専用で開いた場合は、ここで会計画面を出す
+    // （注文の行・お客様の一覧は、このあと裏で読む）
+    if (params.get('pos') === '1' || POS_ONLY) openPos();
+    else if (document.getElementById('posOverlay').classList.contains('open')) renderPos();
 
-    // 別の月の表から「店頭会計」を押して今月の表に移動してきた場合は、そのまま会計画面を開く
-    if (params.get('pos') === '1') openPos();
+    entriesReady = loadEntries();
+    await Promise.all([entriesReady, customersP]);
+
+    // 読み込みが終わる前に店頭会計を開いていた場合、予約のお客様などが反映されていないので描き直す（2026-12-20）
+    if (document.getElementById('posOverlay').classList.contains('open') && pos && pos.view !== 'checkout' && !pos.cart.length) renderPos();
   })();
 
 </script>
