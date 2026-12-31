@@ -893,3 +893,11 @@ Edge Function（サービスロール）専用のテーブル。クライアン�
 - 記録先・集計・Excelは今まで通り（同じ表）。
 
 <!-- 2026-12-31 GitHub Pages の公開が止まったため、公開をやり直すための更新 -->
+
+## レジ専用アカウント（profiles.role = 'pos'）（2026-12-31追加）
+- レジのタブレットに一度ログインしておく共有アカウント（勤怠の kiosk と同じ考え方）。ログイン後は pos.html → 店頭会計（melon_sheet.html?only=1）へ自動で移動。
+- できること：店頭会計、今月の注文の行の閲覧・追加・更新（削除不可）、お客様の名前の閲覧・追加、商品・値段の設定（追加・名前・値段・販売停止・タイルの表示や並び順）。
+- できないこと：管理画面、ほかの月の注文の閲覧（RLSで今月の表だけ）、行の削除、注文の一覧（表）の表示。会計を閉じると「レジを閉じました」の画面になり、「レジを開く」「ログアウト」だけが出る。
+- 月が替わったときは、確認なしで今月の表で開き直す。
+- DB：migration_2026-12-31_pos_role.sql（role に 'pos' を追加、is_pos_user()・is_current_month_sheet()、各テーブルにレジ用のルールを追加。既存の管理者用ルールはそのまま）。
+- セットアップ：Supabase の Authentication → Users でレジ用のユーザーを作り、`update public.profiles set role = 'pos' where id = (select id from auth.users where email = '…');`
