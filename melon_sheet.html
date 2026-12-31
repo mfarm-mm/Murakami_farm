@@ -1253,6 +1253,9 @@
     .pos-role-idle-box { text-align: center; padding: 24px; }
     .pos-role-idle-open { display: block; width: 260px; padding: 18px; border: none; border-radius: 14px; background: #e8710a; color: #fff; font-size: 20px; font-weight: 900; font-family: inherit; cursor: pointer; }
     .pos-role-idle-logout { display: block; width: 260px; margin-top: 14px; padding: 10px; border: 1px solid #ccc; border-radius: 10px; background: #fff; color: #777; font-size: 14px; font-family: inherit; cursor: pointer; }
+    /* 量り売りの目印（区分のラベルと反対側の右上）・大根の絵（2026-12-31） */
+    .pos-weight-badge { position: absolute; top: -9px; right: -4px; font-size: 12px; font-weight: 900; border-radius: 10px; padding: 2px 8px; color: #fff; background: #e8710a; }
+    .pos-svg-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; display: inline-block; }
     /* 並び順を変えているとき（2026-12-27） */
     .pos-pick-tile.is-ordering { border-style: dashed; cursor: default; }
     .pos-order-tools button { font-size: 18px; padding: 6px 4px; flex: 1; max-width: none; }
@@ -3689,7 +3692,7 @@
 
   // 品名からアイコンを推測する（設定で変えたアイコンが優先。どれにも当たらなければ品名の1文字目を丸で出す）
   const POS_GROUP_ICONS = {
-    'こかぶ': '⚪', 'かぶ': '⚪', '大根': '🥬', 'かぼちゃ': '🎃', 'にんじん': '🥕', '人参': '🥕', 'ニンジン': '🥕',
+    'こかぶ': '⚪', 'かぶ': '⚪', '大根': 'svg:daikon', 'かぼちゃ': '🎃', 'にんじん': '🥕', '人参': '🥕', 'ニンジン': '🥕',
     'トマト': '🍅', 'ミニトマト': '🍅', 'きゅうり': '🥒', 'キュウリ': '🥒', 'なす': '🍆', 'ナス': '🍆',
     'ピーマン': '🫑', 'とうもろこし': '🌽', 'トウモロコシ': '🌽', 'じゃがいも': '🥔', 'ジャガイモ': '🥔',
     'さつまいも': '🍠', 'サツマイモ': '🍠', 'ブロッコリー': '🥦', '玉ねぎ': '🧅', 'たまねぎ': '🧅', 'タマネギ': '🧅',
@@ -3727,7 +3730,19 @@
     const n = g.skus.filter(isW).length;
     return n === 0 ? null : n === g.skus.length ? 'all' : 'some';
   }
+  // 大根の絵（大根の絵文字がないため、葉っぱ🥬と紛らわしくならないよう白い根の絵を描く。2026-12-31）
+  // アイコンの値は 'svg:daikon'。画面に出すときに posIconHtml() で絵に置き換える
+  const POS_SVG_ICONS = {
+    'svg:daikon': '<svg class="pos-svg-icon" viewBox="0 0 64 64" aria-label="大根"><path d="M30 20 C22 10 14 6 8 8 C14 12 20 16 26 22Z" fill="#4caf50"/><path d="M32 20 C30 10 32 3 38 1 C38 8 36 14 35 21Z" fill="#2e7d32"/><path d="M34 21 C40 11 48 7 56 8 C50 13 43 17 37 23Z" fill="#66bb6a"/><path d="M24 22 C28 19 38 19 42 22 C44 30 40 44 34 58 C33 61 31 61 30 58 C25 44 22 30 24 22Z" fill="#fafafa" stroke="#9e9e9e" stroke-width="1.5"/><path d="M27 31 L31 31 M30 39 L34 39 M29 47 L32 47" stroke="#c7c7c7" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  };
+  function posIconHtml(str) {
+    let out = String(str ?? '');
+    Object.entries(POS_SVG_ICONS).forEach(([k, svg]) => { out = out.split(k).join(svg); });
+    return out;
+  }
+
   const POS_EMOJI_CHOICES = [
+    'svg:daikon',
     '🍈', '🍉', '🧅', '🍅', '🥒', '🍆', '🫑', '🌽', '🥔', '🍠', '🥦', '🥬', '🥕', '🎃', '⚪', '🧄', '🫚', '🍄',
     '🍓', '🍇', '🍎', '🍑', '🍐', '🍊', '🍋', '🍒', '🫐', '🥝', '🌰', '🥜', '🫛', '🌿', '🌱', '📦',
   ];
@@ -3826,7 +3841,7 @@
 
   function posTileIconHtml(tile) {
     const icon = posTileSettings[tile.key]?.icon || tile.defaultIcon;
-    if (icon) return escHtml(icon);
+    if (icon) return posIconHtml(escHtml(icon));
     return `<span class="pos-letter-icon">${escHtml(tile.label.charAt(0))}</span>`;
   }
 
@@ -4250,8 +4265,8 @@
 
   // ── 小窓（品種 → サイズ → 個数 を1段ずつ選ぶ） ──
   function posShowStep(title, html, isFirst) {
-    document.getElementById('posStepTitle').textContent = title;
-    document.getElementById('posStepBody').innerHTML = html;
+    document.getElementById('posStepTitle').innerHTML = posIconHtml(escHtml(title));
+    document.getElementById('posStepBody').innerHTML = posIconHtml(html);
     document.getElementById('posStepBackBtn').style.visibility = isFirst ? 'hidden' : 'visible';
     document.getElementById('posStepOverlay').classList.add('open');
   }
@@ -4651,6 +4666,7 @@
         return `
         <div class="pos-tile pos-pick-tile ${weight ? 'is-weight' : ''} ${SET_GRADE_STYLE[posSkuGrade(sku)] || ''} ${qty ? 'has-qty' : ''} ${posPickOrderMode ? 'is-ordering' : ''}" onclick="posPickTap(${gi}, ${si})">
           ${posSkuGrade(sku) ? `<span class="pos-grade-badge">${escHtml(posSkuGrade(sku))}</span>` : ''}
+          ${weight ? '<span class="pos-weight-badge">⚖️量り売り</span>' : ''}
           ${qty ? `<span class="pos-pick-badge">${escHtml(weight ? posQtyLabel(line) : String(qty))}</span>` : ''}
           <span class="pos-tile-big" style="${label.length > 4 ? 'font-size:16px;' : ''}">${escHtml(label)}</span>
           <span class="pos-tile-sub">${escHtml(posSkuTileSub(sku))}</span>
@@ -5253,8 +5269,8 @@
   }
 
   function setShow(title, html) {
-    document.getElementById('setStepTitle').textContent = title;
-    document.getElementById('setBody').innerHTML = html;
+    document.getElementById('setStepTitle').innerHTML = posIconHtml(escHtml(title));
+    document.getElementById('setBody').innerHTML = posIconHtml(html);
     document.getElementById('setBackBtn').style.visibility = setStack.length > 1 ? 'visible' : 'hidden';
     document.querySelector('#setOverlay .pos-body').scrollTop = 0;
   }
