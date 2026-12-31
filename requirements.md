@@ -901,3 +901,7 @@ Edge Function（サービスロール）専用のテーブル。クライアン�
 - 月が替わったときは、確認なしで今月の表で開き直す。
 - DB：migration_2026-12-31_pos_role.sql（role に 'pos' を追加、is_pos_user()・is_current_month_sheet()、各テーブルにレジ用のルールを追加。既存の管理者用ルールはそのまま）。
 - セットアップ：Supabase の Authentication → Users でレジ用のユーザーを作り、`update public.profiles set role = 'pos' where id = (select id from auth.users where email = '…');`
+
+## 店頭会計：大根の絵・量り売りの目印（2026-12-31追加）
+- 大根のアイコンを、葉っぱ🥬から白い大根の絵（SVG。値は 'svg:daikon'、posIconHtml() で絵に置き換える）に変更。アイコンを選ぶ画面にも追加。
+- 品物シートで、量り売りのタイルの右上に「⚖️量り売り」の目印を付けた（区分のラベルは左上）。
