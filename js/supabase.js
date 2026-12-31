@@ -45,5 +45,6 @@ async function logout() {
 function roleHomePage(role) {
   if (role === 'admin') return 'admin.html';
   if (role === 'kiosk') return 'kintai.html';
+  if (role === 'pos') return 'pos.html'; // レジ専用アカウント（2026-12-31）
   return 'staff.html';
 }

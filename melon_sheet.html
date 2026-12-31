@@ -1247,6 +1247,12 @@
       .pos-tile-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
       .pos-checkout-total { font-size: 32px; }
     }
+    /* レジ専用アカウント：会計を閉じたときの画面（2026-12-31） */
+    .pos-role-idle { display: none; position: fixed; inset: 0; z-index: 600; background: #f4f7f2; align-items: center; justify-content: center; }
+    .pos-role-idle.open { display: flex; }
+    .pos-role-idle-box { text-align: center; padding: 24px; }
+    .pos-role-idle-open { display: block; width: 260px; padding: 18px; border: none; border-radius: 14px; background: #e8710a; color: #fff; font-size: 20px; font-weight: 900; font-family: inherit; cursor: pointer; }
+    .pos-role-idle-logout { display: block; width: 260px; margin-top: 14px; padding: 10px; border: 1px solid #ccc; border-radius: 10px; background: #fff; color: #777; font-size: 14px; font-family: inherit; cursor: pointer; }
     /* 並び順を変えているとき（2026-12-27） */
     .pos-pick-tile.is-ordering { border-style: dashed; cursor: default; }
     .pos-order-tools button { font-size: 18px; padding: 6px 4px; flex: 1; max-width: none; }
@@ -1469,6 +1475,16 @@
 
 <div class="pos-thanks" id="posThanks">ありがとうございました！</div>
 
+<!-- レジ専用アカウントで会計を閉じたときの画面（表は見せない。2026-12-31） -->
+<div class="pos-role-idle" id="posRoleIdle">
+  <div class="pos-role-idle-box">
+    <div style="font-size:48px">🛒</div>
+    <p style="font-size:18px;font-weight:800;margin:8px 0 20px;">レジを閉じました</p>
+    <button type="button" class="pos-role-idle-open" onclick="document.getElementById('posRoleIdle').classList.remove('open'); openPos()">レジを開く</button>
+    <button type="button" class="pos-role-idle-logout" onclick="if (confirm('レジ用アカウントからログアウトしますか？\n（次に使うときは、もう一度ログインが必要です）')) logout()">ログアウト</button>
+  </div>
+</div>
+
 <!-- 直接入力した名前を、次回から「名前を探す」で出せるよう、何行に登録するかを選ぶ -->
 <div class="kana-ask-overlay" id="kanaAskOverlay">
   <div class="kana-ask-sheet">
@@ -1511,6 +1527,7 @@
   const YEAR = parseInt(params.get('y'), 10) || (POS_ONLY ? Number(JST_TODAY.substring(0, 4)) : NaN);
   const MONTH = parseInt(params.get('m'), 10) || (POS_ONLY ? Number(JST_TODAY.substring(5, 7)) : NaN);
   let entriesReady = null;   // 注文の行を読み終わると解決する（会計の記録の前に待つ）
+  let IS_POS_ROLE = false;   // レジ専用アカウント（profiles.role = 'pos'）でログインしているか（2026-12-31）
   let tableDirty = false;    // レジ専用で、会計中に作るのを後回しにした表があるか
 
   let currentProfile = null;
@@ -2090,6 +2107,7 @@
   function renderTable() {
     // レジ専用で会計画面を開いている間は、重い表を作らない（閉じたときに作る）
     if (POS_ONLY && document.getElementById('posOverlay').classList.contains('open')) { tableDirty = true; return; }
+    if (IS_POS_ROLE) return; // レジ専用アカウントには表を見せない
     tableDirty = false;
     document.getElementById('loadingState').style.display = 'none';
     const table = document.getElementById('entryTable');
@@ -3917,6 +3935,8 @@
     const ty = Number(today.substring(0, 4)), tm = Number(today.substring(5, 7));
     // 行は表示中の月のシートに追加されるため、今月以外の表を開いているときは今月の表へ移動する
     if (ty !== YEAR || tm !== MONTH) {
+      // レジ専用（日付が変わって月が替わったときなど）は、確認せずに今月の表で開き直す
+      if (POS_ONLY || IS_POS_ROLE) { window.location.href = 'melon_sheet.html?only=1'; return; }
       if (confirm(`店頭会計は今日の日付で記録するため、${monthLabel(ty, tm)}の表に移動します。よろしいですか？`)) {
         window.location.href = `melon_sheet.html?y=${ty}&m=${tm}&pos=1`;
       }
@@ -3934,6 +3954,7 @@
     posCloseStep();
     document.getElementById('posOverlay').classList.remove('open');
     pos = null;
+    if (IS_POS_ROLE) { document.getElementById('posRoleIdle').classList.add('open'); return; }
     if (tableDirty) renderTable();
   }
 
@@ -6361,8 +6382,16 @@
 
   // ── 初期化 ──────────────────────────────────────────────
   (async () => {
-    currentProfile = await requireAuth('admin');
+    // 管理者のほか、レジ専用アカウント（pos）も開ける。レジ専用はレジの画面だけ（2026-12-31）
+    currentProfile = await requireAuth();
     if (!currentProfile) return;
+    if (currentProfile.role === 'pos') {
+      IS_POS_ROLE = true;
+      if (!POS_ONLY) { window.location.replace('melon_sheet.html?only=1'); return; }
+    } else if (currentProfile.role !== 'admin') {
+      window.location.href = roleHomePage(currentProfile.role);
+      return;
+    }
 
     if (!YEAR || !MONTH) {
       alert('対象月が指定されていません');
