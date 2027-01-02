@@ -145,11 +145,14 @@
       background: #e6ebe5; color: #6b7a69; border-radius: 9px; font-size: 11px; font-weight: 700;
     }
 
+    /* 2027-01-02：メニューを種類ごとにまとめ、スマホでは小さなタイルを4列に（スペースを少なく） */
+    .home-section-title { font-size: 13px; font-weight: 800; color: #4a6b46; margin: 14px 2px 8px; }
+    .home-section-title:first-of-type { margin-top: 2px; }
     @media (max-width: 540px) {
-      .home-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-      .home-card { padding: 14px 12px; }
-      .home-card-icon { font-size: 26px; }
-      .home-card-title { font-size: 14px; }
+      .home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      .home-card { padding: 10px 2px 8px; align-items: center; text-align: center; gap: 4px; border-radius: 12px; }
+      .home-card-icon { font-size: 24px; }
+      .home-card-title { font-size: 11.5px; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
       .home-card-desc { display: none; }
     }
 
@@ -931,7 +934,7 @@
   <div class="container">
     <!-- 年間スケジュールの近日の予定（schedule.html と同じ条件。なければ出さない） -->
     <a class="plan-remind hidden" id="planRemind" href="schedule.html"></a>
-    <div class="home-heading">メニュー</div>
+    <div class="home-section-title">📋 日報</div>
     <div class="home-grid">
       <button type="button" class="home-card" onclick="showTab('nippo')">
         <span class="home-card-icon">🗓️</span>
@@ -958,11 +961,9 @@
         <span class="home-card-title">栗日報</span>
         <span class="home-card-desc">栗の日報を確認・Excel出力</span>
       </a>
-      <a class="home-card" href="onion_profit.html">
-        <span class="home-card-icon">💴</span>
-        <span class="home-card-title">玉ねぎ収支</span>
-        <span class="home-card-desc">玉ねぎの収支を確認</span>
-      </a>
+    </div>
+    <div class="home-section-title">🛒 販売</div>
+    <div class="home-grid">
       <a class="home-card" href="pos.html">
         <span class="home-card-icon">🛒</span>
         <span class="home-card-title">レジ</span>
@@ -973,21 +974,27 @@
         <span class="home-card-title">インスタ・EC</span>
         <span class="home-card-desc">注文・出荷の管理</span>
       </a>
+    </div>
+    <div class="home-section-title">👥 スタッフ</div>
+    <div class="home-grid">
       <button type="button" class="home-card" onclick="showTab('kintai')">
         <span class="home-card-icon">⏰</span>
         <span class="home-card-title">勤怠</span>
         <span class="home-card-desc">出退勤の記録・出勤簿</span>
+      </button>
+      <button type="button" class="home-card" onclick="showTab('register')">
+        <span class="home-card-icon">📝</span>
+        <span class="home-card-title">タスクの指示</span>
+        <span class="home-card-desc">タスク登録・進捗確認・自発報告・データ出力</span>
       </button>
       <a class="home-card" href="staff_qr.html">
         <span class="home-card-icon">📱</span>
         <span class="home-card-title">スタッフ用QR</span>
         <span class="home-card-desc">スタッフのログイン用QRコード</span>
       </a>
-      <button type="button" class="home-card" onclick="showTab('register')">
-        <span class="home-card-icon">📝</span>
-        <span class="home-card-title">タスクの指示</span>
-        <span class="home-card-desc">タスク登録・進捗確認・自発報告・データ出力</span>
-      </button>
+    </div>
+    <div class="home-section-title">📊 管理・分析</div>
+    <div class="home-grid">
       <a class="home-card" href="zaiko.html">
         <span class="home-card-icon">📦</span>
         <span class="home-card-title">在庫管理</span>
@@ -1002,6 +1009,11 @@
         <span class="home-card-icon">🌾</span>
         <span class="home-card-title">作物別収益</span>
         <span class="home-card-desc">10aあたりの売上・経費・所得を比べる</span>
+      </a>
+      <a class="home-card" href="onion_profit.html">
+        <span class="home-card-icon">💴</span>
+        <span class="home-card-title">玉ねぎ収支</span>
+        <span class="home-card-desc">玉ねぎの収支を確認</span>
       </a>
     </div>
   </div>

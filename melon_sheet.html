@@ -87,9 +87,19 @@
 
     .column-toggle-label { font-size: 12px; color: #666; margin-right: 2px; }
 
+    /* 2027-01-02：スマホではボタンを3列の小さなタイルに（スペースを少なく） */
+    @media (max-width: 600px) {
+      .toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px 12px; }
+      .toolbar .btn-tool { padding: 8px 2px; font-size: 12px !important; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .column-toggle-bar { padding: 0 12px 8px; gap: 5px; }
+      .col-toggle-btn { padding: 4px 10px !important; font-size: 12px !important; }
+    }
     /* 品物で絞り込む・内訳（2027-01-02） */
-    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
-    .group-chip { background: #fff; color: #2e5c28; border: 1.5px solid #cfe0cc; border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    /* 2027-01-02：1行に小さく並べ、横にすべらせて選ぶ（スペースを少なく） */
+    .group-filter { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 0 12px 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .group-filter::-webkit-scrollbar { display: none; }
+    .group-filter > * { flex-shrink: 0; }
+    .group-chip { background: #fff; color: #2e5c28; border: 1.5px solid #cfe0cc; border-radius: 16px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
     .group-chip.on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
     .group-chip .pos-svg-icon { width: 1.1em; height: 1.1em; }
     .group-breakdown { padding: 0 12px; }
@@ -1449,13 +1459,13 @@
   <button class="btn-tool pos-launch" onclick="openPos()">🛒 店頭会計</button>
   <button class="btn-tool set-launch" onclick="openSettings()">🏷 商品・価格の設定</button>
   <button class="btn-tool primary" onclick="addRow()">＋ 行を追加</button>
-  <button class="btn-tool" id="sortDateBtn" onclick="toggleAutoSort()">⏸ 自動並べ替え停止</button>
-  <button class="btn-tool" onclick="exportEntriesCSV()">⬇ CSVダウンロード</button>
+  <button class="btn-tool" id="sortDateBtn" onclick="toggleAutoSort()">⏸ 並べ替え停止</button>
+  <button class="btn-tool" onclick="exportEntriesCSV()">⬇ CSV</button>
   <button class="btn-tool" onclick="openSalesExport()">📊 売上Excel出力</button>
 </div>
 
 <div class="column-toggle-bar">
-  <span class="column-toggle-label">表示する商品：</span>
+  <span class="column-toggle-label">表示する列</span>
   <button type="button" class="col-toggle-btn" data-col="melon"  onclick="toggleColumnVisibility('melon')">🍈 メロン</button>
   <button type="button" class="col-toggle-btn" data-col="suika"  onclick="toggleColumnVisibility('suika')">🍉 スイカ</button>
   <button type="button" class="col-toggle-btn" data-col="veggie" onclick="toggleColumnVisibility('veggie')">🥬 野菜</button>
@@ -2256,7 +2266,7 @@
     const groups = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
     if (groupFilter && !groups.includes(groupFilter)) groupFilter = '';
     el.innerHTML = groups.length ? `
-      <span class="column-toggle-label">🔍 品物で絞り込む：</span>
+      <span class="column-toggle-label">🔍 絞り込み</span>
       <button type="button" class="group-chip ${groupFilter ? '' : 'on'}" onclick="setGroupFilter('')">すべて</button>
       ${groups.map(g => `<button type="button" class="group-chip ${g === groupFilter ? 'on' : ''}" data-g="${escHtml(g)}" onclick="setGroupFilter(this.dataset.g)">${posIconHtml(escHtml(posGuessIcon(g)))} ${escHtml(g)}</button>`).join('')}` : '';
     if (!groupFilter) { bd.innerHTML = ''; return; }
@@ -2825,7 +2835,7 @@
   function toggleAutoSort() {
     autoSortByDate = !autoSortByDate;
     const btn = document.getElementById('sortDateBtn');
-    if (btn) btn.textContent = autoSortByDate ? '⏸ 自動並べ替え停止' : '▶ 自動並べ替えを再開';
+    if (btn) btn.textContent = autoSortByDate ? '⏸ 並べ替え停止' : '▶ 並べ替え再開';
     renderTable();
   }
 
