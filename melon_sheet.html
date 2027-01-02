@@ -7,15 +7,17 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body { height: 100%; }
+    /* 2027-01-02：画面全体をスクロールできるようにした（以前は表の部分だけが動き、上の集計を開くと表が押し出されて下まで見られなかった）。
+       表は、画面の高さまでの枠の中でスクロールする（見出しの行が上に残る） */
+    html, body { min-height: 100%; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
       background: #f0f7f0;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
     }
+    body > * { flex-shrink: 0; }
 
     header {
       background: #2e5c28;
@@ -86,12 +88,22 @@
     .column-toggle-label { font-size: 12px; color: #666; margin-right: 2px; }
 
     /* 品物で絞り込む・内訳（2027-01-02） */
-    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 4px 10px; }
+    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
     .group-chip { background: #fff; color: #2e5c28; border: 1.5px solid #cfe0cc; border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .group-chip.on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
     .group-chip .pos-svg-icon { width: 1.1em; height: 1.1em; }
-    .group-breakdown { padding: 0; position: sticky; left: 0; max-width: calc(100vw - 24px); }
-    .group-filter { position: sticky; left: 0; max-width: calc(100vw - 24px); }
+    .group-breakdown { padding: 0 12px; }
+    .gb-tabs { display: flex; gap: 6px; margin: 0 0 8px; }
+    .gb-tab { flex: 1; padding: 8px; border: 1.5px solid #cfe0cc; border-radius: 10px; background: #fff; color: #2e5c28; font-size: 14px; font-weight: 800; font-family: inherit; cursor: pointer; }
+    .gb-tab.on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .gb-day-wrap { overflow-x: auto; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .gb-day { display: grid; font-size: 13px; }
+    .gb-day > span { padding: 6px 4px; border-bottom: 1px solid #f0f0f0; text-align: right; white-space: nowrap; background: #fff; }
+    .gb-day > span.gb-dh { position: sticky; top: 0; z-index: 1; font-size: 11px; color: #777; border-bottom: 1px solid #ddd; text-align: right; white-space: normal; }
+    .gb-day > span.gb-dcol { text-align: left; position: sticky; left: 0; z-index: 1; font-weight: 700; }
+    .gb-day > span.gb-dh.gb-dcol { z-index: 2; }
+    .gb-day > span.gb-dzero { color: #ccc; }
+    .gb-day > span.gb-damt { font-weight: 800; }
     .group-breakdown-card { background: #fff; border: 2px solid #2e5c28; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
     .group-breakdown-head { font-size: 16px; font-weight: 900; color: #1f3d1a; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .group-breakdown-close { background: #f3f3f3; border: 1px solid #ddd; border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
@@ -129,8 +141,10 @@
     }
 
     .table-wrap {
-      flex: 1;
+      flex: none;
       min-height: 120px;
+      max-height: calc(100vh - 16px);
+      max-height: calc(100dvh - 16px);
       overflow: auto;
       padding: 0 12px 24px;
       -webkit-overflow-scrolling: touch;
@@ -1447,11 +1461,11 @@
   <button type="button" class="col-toggle-btn" data-col="veggie" onclick="toggleColumnVisibility('veggie')">🥬 野菜</button>
 </div>
 
+<!-- 品物で絞り込む（2027-01-02追加）：押した品物が入っている行だけにして、上にその品物の内訳（サイズごとの数量・金額、日ごと）を出す -->
+<div class="group-filter" id="groupFilter"></div>
+<div class="group-breakdown" id="groupBreakdown"></div>
+
 <div class="table-wrap">
-  <!-- 品物で絞り込む（2027-01-02追加）：押した品物が入っている行だけにして、上にその品物の内訳（サイズごとの数量・金額）を出す。
-       表と一緒にスクロールするよう、表の入れ物の中に置く（外に置くと画面が埋まって下まで動かせなくなる） -->
-  <div class="group-filter" id="groupFilter"></div>
-  <div class="group-breakdown" id="groupBreakdown"></div>
   <table id="entryTable" style="display:none">
     <thead>
       <tr>
@@ -2160,6 +2174,7 @@
 
   // ── 品物で絞り込む（2027-01-02追加） ──────────────────────
   let groupFilter = '';
+  let groupView = 'month'; // 内訳の出し方：'month'（月の合計）／'day'（日ごと）
 
   // 行の品物を、品名（大根・こかぶ など）付きで返す
   function entryGroupLines(e) {
@@ -2178,6 +2193,29 @@
       }
       return { ...l, group: setCanonicalName(group) || group };
     });
+  }
+
+  // 日ごとの内訳：行＝日付（新しい順）、列＝サイズ・規格ごとの数量、右端＝その日の金額（支払い済みかどうかに関わらず表の行すべて）
+  function groupDailyHtml(rows, qtyText) {
+    const keyOf = l => `${setNormalizeName(l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, ''))}|${gramBase(l.unit) !== null ? 'g' : l.unit}`;
+    const cols = rows.map(x => ({ key: keyOf(x), label: (x.label.startsWith(groupFilter) ? x.label.slice(groupFilter.length).trim() : x.label) || 'ふつう', unit: x.unit }));
+    const days = new Map();
+    entries.forEach(e => {
+      const lines = entryGroupLines(e).filter(l => l.group === groupFilter);
+      if (!lines.length) return;
+      const d = e.entry_date || '';
+      const rec = days.get(d) || { qty: {}, amount: 0, count: 0 };
+      rec.count++;
+      lines.forEach(l => { const k = keyOf(l); rec.qty[k] = (rec.qty[k] || 0) + l.qty; rec.amount += l.amount; });
+      days.set(d, rec);
+    });
+    const dayList = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    const dayLabel = d => { if (!d) return '日付なし'; const dt = new Date(d + 'T00:00:00'); return `${dt.getMonth() + 1}/${dt.getDate()}（${'日月火水木金土'[dt.getDay()]}）`; };
+    const grid = `grid-template-columns: 86px repeat(${cols.length}, minmax(64px, auto)) 86px;`;
+    const head = `<span class="gb-dh gb-dcol">日付</span>${cols.map(c => `<span class="gb-dh">${escHtml(c.label)}</span>`).join('')}<span class="gb-dh">金額</span>`;
+    const body = dayList.map(([d, r]) => `<span class="gb-dcol">${dayLabel(d)}</span>${cols.map(c => r.qty[c.key] ? `<span>${escHtml(qtyText(r.qty[c.key], c.unit))}</span>` : '<span class="gb-dzero">-</span>').join('')}<span class="gb-damt">${formatYen(r.amount)}</span>`).join('');
+    return `<div class="gb-day-wrap"><div class="gb-day" style="${grid}">${head}${body}</div></div>
+      <p class="group-breakdown-note">※ 日ごとは、表の行すべて（支払い済みかどうかに関わらず）を表の日付で数えています</p>`;
   }
 
   function setGroupFilter(label) {
@@ -2223,9 +2261,14 @@
       <div class="group-breakdown-card">
         <div class="group-breakdown-head"><span>${posIconHtml(escHtml(posGuessIcon(groupFilter)))} ${escHtml(groupFilter)}の内訳 <small>${monthLabel(YEAR, MONTH)}・${rowsAll}件</small></span>
           <button type="button" class="group-breakdown-close" onclick="setGroupFilter('')">× 絞り込みをやめる</button></div>
+        <div class="gb-tabs">
+          <button type="button" class="gb-tab ${groupView === 'month' ? 'on' : ''}" onclick="groupView='month'; renderGroupFilter()">月の合計</button>
+          <button type="button" class="gb-tab ${groupView === 'day' ? 'on' : ''}" onclick="groupView='day'; renderGroupFilter()">📅 日ごと</button>
+        </div>
+        ${groupView === 'day' ? groupDailyHtml(rows, qtyText) : `
         <div class="gb-row gb-head"><span>品物</span><span>数量</span><span>金額</span><span>うち支払い済み</span></div>
         ${rows.map(x => `<div class="gb-row"><span>${escHtml(x.label)}</span><span class="gb-strong">${escHtml(qtyText(x.qty, x.unit))}</span><span class="gb-strong">${formatYen(x.amount)}</span><span class="gb-muted">${escHtml(qtyText(x.paidQty, x.unit))}<br>${formatYen(x.paidAmount)}</span></div>`).join('')}
-        <div class="gb-row gb-total"><span>合計</span><span></span><span class="gb-strong">${formatYen(sum)}</span><span class="gb-muted">${rowsPaid}件<br>${formatYen(paidSum)}</span></div>
+        <div class="gb-row gb-total"><span>合計</span><span></span><span class="gb-strong">${formatYen(sum)}</span><span class="gb-muted">${rowsPaid}件<br>${formatYen(paidSum)}</span></div>`}
         <p class="group-breakdown-note">下の表は、${escHtml(groupFilter)}が入っている行だけになっています（ほかの品物も同じ行なら一緒に出ます）</p>
       </div>`;
   }
