@@ -86,11 +86,12 @@
     .column-toggle-label { font-size: 12px; color: #666; margin-right: 2px; }
 
     /* 品物で絞り込む・内訳（2027-01-02） */
-    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
+    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 4px 10px; }
     .group-chip { background: #fff; color: #2e5c28; border: 1.5px solid #cfe0cc; border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .group-chip.on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
     .group-chip .pos-svg-icon { width: 1.1em; height: 1.1em; }
-    .group-breakdown { padding: 0 16px; }
+    .group-breakdown { padding: 0; position: sticky; left: 0; max-width: calc(100vw - 24px); }
+    .group-filter { position: sticky; left: 0; max-width: calc(100vw - 24px); }
     .group-breakdown-card { background: #fff; border: 2px solid #2e5c28; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
     .group-breakdown-head { font-size: 16px; font-weight: 900; color: #1f3d1a; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .group-breakdown-close { background: #f3f3f3; border: 1px solid #ddd; border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
@@ -1446,11 +1447,11 @@
   <button type="button" class="col-toggle-btn" data-col="veggie" onclick="toggleColumnVisibility('veggie')">🥬 野菜</button>
 </div>
 
-<!-- 品物で絞り込む（2027-01-02追加）：押した品物が入っている行だけにして、上にその品物の内訳（サイズごとの数量・金額）を出す -->
-<div class="group-filter" id="groupFilter"></div>
-<div class="group-breakdown" id="groupBreakdown"></div>
-
 <div class="table-wrap">
+  <!-- 品物で絞り込む（2027-01-02追加）：押した品物が入っている行だけにして、上にその品物の内訳（サイズごとの数量・金額）を出す。
+       表と一緒にスクロールするよう、表の入れ物の中に置く（外に置くと画面が埋まって下まで動かせなくなる） -->
+  <div class="group-filter" id="groupFilter"></div>
+  <div class="group-breakdown" id="groupBreakdown"></div>
   <table id="entryTable" style="display:none">
     <thead>
       <tr>
