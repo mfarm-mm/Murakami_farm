@@ -2168,7 +2168,7 @@
   }
 
   function getDisplayEntries() {
-    const list = groupFilter ? entries.filter(e => entryGroupLines(e).some(l => l.group === groupFilter)) : entries;
+    const list = groupFilter ? entries.filter(e => entryGroupLines(e).some(l => l.groups.includes(groupFilter))) : entries;
     return autoSortByDate ? sortEntriesByDateDesc(list) : list;
   }
 
@@ -2191,8 +2191,31 @@
         const g = groups.find(g => g.items.some(it => it.qtyKey === l.key));
         group = g ? g.label : l.label;
       }
-      return { ...l, group: setCanonicalName(group) || group };
+      group = setCanonicalName(group) || group;
+      // 「その他」に手で書いた品物（例：ブロッコリー(小)とキャベツ(小)、人参1kg分）は、名前に入っている品名の品物としても数える（2027-01-02）
+      const groups = group === 'その他' ? groupsInLabel(l.label) : [];
+      return { ...l, group, groups: groups.length ? groups : [group] };
     });
+  }
+
+  // 名前の中に出てくる品名（大根・ブロッコリー・人参→にんじん など）を、長い名前から順に探す
+  function groupsInLabel(label) {
+    const names = new Set();
+    [MELON_GROUPS, SUIKA_GROUPS, VEGGIE_GROUPS].forEach(gs => gs.forEach(g => names.add(g.label)));
+    customItems.forEach(ci => ci.group_label && ci.group_label !== 'その他' && names.add(ci.group_label));
+    Object.keys(SET_CANONICAL_NAMES).forEach(k => names.add(k));
+    Object.keys(POS_GROUP_ICONS).forEach(k => names.add(k)); // 絵のある野菜の名前（ブロッコリー・キャベツ など）
+    let rest = String(label || '').normalize('NFKC');
+    const found = [];
+    [...names].filter(n => n && n.length >= 2).sort((a, b) => b.length - a.length).forEach(n => {
+      const nn = n.normalize('NFKC');
+      if (rest.includes(nn)) {
+        const g = setCanonicalName(n) || n;
+        if (!found.includes(g)) found.push(g);
+        rest = rest.split(nn).join('　');
+      }
+    });
+    return found;
   }
 
   // 日ごとの内訳：行＝日付（新しい順）、列＝サイズ・規格ごとの数量、右端＝その日の金額（支払い済みかどうかに関わらず表の行すべて）
@@ -2201,7 +2224,7 @@
     const cols = rows.map(x => ({ key: keyOf(x), label: (x.label.startsWith(groupFilter) ? x.label.slice(groupFilter.length).trim() : x.label) || 'ふつう', unit: x.unit }));
     const days = new Map();
     entries.forEach(e => {
-      const lines = entryGroupLines(e).filter(l => l.group === groupFilter);
+      const lines = entryGroupLines(e).filter(l => l.groups.includes(groupFilter));
       if (!lines.length) return;
       const d = e.entry_date || '';
       const rec = days.get(d) || { qty: {}, amount: 0, count: 0 };
@@ -2229,7 +2252,7 @@
     if (!el) return;
     // この月に出てくる品物を、行の数が多い順に
     const count = new Map();
-    entries.forEach(e => new Set(entryGroupLines(e).map(l => l.group)).forEach(g => count.set(g, (count.get(g) || 0) + 1)));
+    entries.forEach(e => new Set(entryGroupLines(e).flatMap(l => l.groups)).forEach(g => count.set(g, (count.get(g) || 0) + 1)));
     const groups = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
     if (groupFilter && !groups.includes(groupFilter)) groupFilter = '';
     el.innerHTML = groups.length ? `
@@ -2241,13 +2264,13 @@
     const map = new Map();
     let rowsAll = 0, rowsPaid = 0;
     entries.forEach(e => {
-      const lines = entryGroupLines(e).filter(l => l.group === groupFilter);
+      const lines = entryGroupLines(e).filter(l => l.groups.includes(groupFilter));
       if (!lines.length) return;
       rowsAll++; if (e.paid) rowsPaid++;
       lines.forEach(l => {
         const isGram = gramBase(l.unit) !== null;
         const key = `${setNormalizeName(l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, ''))}|${isGram ? 'g' : l.unit}`;
-        const a = map.get(key) || { label: l.label, unit: l.unit, qty: 0, amount: 0, paidQty: 0, paidAmount: 0 };
+        const a = map.get(key) || { label: l.label, unit: l.unit, qty: 0, amount: 0, paidQty: 0, paidAmount: 0, fromOther: l.group === 'その他' };
         a.qty += l.qty; a.amount += l.amount;
         if (e.paid) { a.paidQty += l.qty; a.paidAmount += l.amount; }
         map.set(key, a);
@@ -2269,6 +2292,7 @@
         <div class="gb-row gb-head"><span>品物</span><span>数量</span><span>金額</span><span>うち支払い済み</span></div>
         ${rows.map(x => `<div class="gb-row"><span>${escHtml(x.label)}</span><span class="gb-strong">${escHtml(qtyText(x.qty, x.unit))}</span><span class="gb-strong">${formatYen(x.amount)}</span><span class="gb-muted">${escHtml(qtyText(x.paidQty, x.unit))}<br>${formatYen(x.paidAmount)}</span></div>`).join('')}
         <div class="gb-row gb-total"><span>合計</span><span></span><span class="gb-strong">${formatYen(sum)}</span><span class="gb-muted">${rowsPaid}件<br>${formatYen(paidSum)}</span></div>`}
+        ${rows.some(x => x.fromOther) ? '<p class="group-breakdown-note">※「その他」に手で書いた品物（ほかの品物と一緒のセットなど）も、名前に品名が入っていればここに入れています。セットの金額はそのまま数えるため、ほかの品物の内訳にも同じ金額が出ます</p>' : ''}
         <p class="group-breakdown-note">下の表は、${escHtml(groupFilter)}が入っている行だけになっています（ほかの品物も同じ行なら一緒に出ます）</p>
       </div>`;
   }
