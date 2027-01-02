@@ -85,6 +85,24 @@
 
     .column-toggle-label { font-size: 12px; color: #666; margin-right: 2px; }
 
+    /* 品物で絞り込む・内訳（2027-01-02） */
+    .group-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
+    .group-chip { background: #fff; color: #2e5c28; border: 1.5px solid #cfe0cc; border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .group-chip.on { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    .group-chip .pos-svg-icon { width: 1.1em; height: 1.1em; }
+    .group-breakdown { padding: 0 16px; }
+    .group-breakdown-card { background: #fff; border: 2px solid #2e5c28; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+    .group-breakdown-head { font-size: 16px; font-weight: 900; color: #1f3d1a; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .group-breakdown-close { background: #f3f3f3; border: 1px solid #ddd; border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .group-breakdown-head small { font-size: 12px; color: #777; font-weight: 700; }
+    .group-breakdown-head .pos-svg-icon { width: 1.1em; height: 1.1em; }
+    .gb-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; align-items: center; padding: 7px 2px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+    .gb-head { font-size: 12px; color: #777; border-bottom: 1px solid #ddd; padding-top: 2px; }
+    .gb-strong { font-weight: 800; white-space: nowrap; text-align: right; }
+    .gb-muted { color: #888; font-size: 11px; text-align: right; line-height: 1.3; }
+    .gb-head span:not(:first-child) { text-align: right; }
+    .gb-total { border-top: 2px solid #2e5c28; border-bottom: none; font-weight: 900; }
+    .group-breakdown-note { font-size: 12px; color: #888; margin: 8px 0 0; }
     .col-toggle-btn {
       background: #fff;
       color: #999;
@@ -1417,6 +1435,10 @@
   <button type="button" class="col-toggle-btn" data-col="veggie" onclick="toggleColumnVisibility('veggie')">🥬 野菜</button>
 </div>
 
+<!-- 品物で絞り込む（2027-01-02追加）：押した品物が入っている行だけにして、上にその品物の内訳（サイズごとの数量・金額）を出す -->
+<div class="group-filter" id="groupFilter"></div>
+<div class="group-breakdown" id="groupBreakdown"></div>
+
 <div class="table-wrap">
   <table id="entryTable" style="display:none">
     <thead>
@@ -2120,7 +2142,80 @@
   }
 
   function getDisplayEntries() {
-    return autoSortByDate ? sortEntriesByDateDesc(entries) : entries;
+    const list = groupFilter ? entries.filter(e => entryGroupLines(e).some(l => l.group === groupFilter)) : entries;
+    return autoSortByDate ? sortEntriesByDateDesc(list) : list;
+  }
+
+  // ── 品物で絞り込む（2027-01-02追加） ──────────────────────
+  let groupFilter = '';
+
+  // 行の品物を、品名（大根・こかぶ など）付きで返す
+  function entryGroupLines(e) {
+    return salesItemLines(e).map(l => {
+      let group = '';
+      if (l.key.startsWith('custom:')) {
+        const ci = customItems.find(c => String(c.id) === l.key.slice(7));
+        group = ci ? ci.group_label : String(l.label).split(/\s/)[0];
+      } else if (l.category === 'onion') group = '玉ねぎ';
+      else if (l.category === 'box') group = '箱';
+      else if (l.category === 'other') group = 'その他';
+      else {
+        const groups = { melon: MELON_GROUPS, suika: SUIKA_GROUPS, veggie: VEGGIE_GROUPS }[l.category] || [];
+        const g = groups.find(g => g.items.some(it => it.qtyKey === l.key));
+        group = g ? g.label : l.label;
+      }
+      return { ...l, group: setCanonicalName(group) || group };
+    });
+  }
+
+  function setGroupFilter(label) {
+    groupFilter = groupFilter === label ? '' : label;
+    renderTable();
+  }
+
+  function renderGroupFilter() {
+    const el = document.getElementById('groupFilter');
+    const bd = document.getElementById('groupBreakdown');
+    if (!el) return;
+    // この月に出てくる品物を、行の数が多い順に
+    const count = new Map();
+    entries.forEach(e => new Set(entryGroupLines(e).map(l => l.group)).forEach(g => count.set(g, (count.get(g) || 0) + 1)));
+    const groups = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+    if (groupFilter && !groups.includes(groupFilter)) groupFilter = '';
+    el.innerHTML = groups.length ? `
+      <span class="column-toggle-label">🔍 品物で絞り込む：</span>
+      <button type="button" class="group-chip ${groupFilter ? '' : 'on'}" onclick="setGroupFilter('')">すべて</button>
+      ${groups.map(g => `<button type="button" class="group-chip ${g === groupFilter ? 'on' : ''}" data-g="${escHtml(g)}" onclick="setGroupFilter(this.dataset.g)">${posIconHtml(escHtml(posGuessIcon(g)))} ${escHtml(g)}</button>`).join('')}` : '';
+    if (!groupFilter) { bd.innerHTML = ''; return; }
+    // 内訳：サイズ・規格ごとの数量と金額（この月のこの品物が入っている行すべて／うち支払い済み）
+    const map = new Map();
+    let rowsAll = 0, rowsPaid = 0;
+    entries.forEach(e => {
+      const lines = entryGroupLines(e).filter(l => l.group === groupFilter);
+      if (!lines.length) return;
+      rowsAll++; if (e.paid) rowsPaid++;
+      lines.forEach(l => {
+        const isGram = gramBase(l.unit) !== null;
+        const key = `${setNormalizeName(l.label.replace(/[（(]\s*\d+\s*g\s*[)）]/i, ''))}|${isGram ? 'g' : l.unit}`;
+        const a = map.get(key) || { label: l.label, unit: l.unit, qty: 0, amount: 0, paidQty: 0, paidAmount: 0 };
+        a.qty += l.qty; a.amount += l.amount;
+        if (e.paid) { a.paidQty += l.qty; a.paidAmount += l.amount; }
+        map.set(key, a);
+      });
+    });
+    const rows = [...map.values()].sort((a, b) => b.amount - a.amount);
+    const qtyText = (q, unit) => gramBase(unit) !== null ? formatQtyUnit(q, unit) : `${roundQty(q)}${String(unit).replace(/^×/, '')}`;
+    const sum = rows.reduce((s, x) => s + x.amount, 0);
+    const paidSum = rows.reduce((s, x) => s + x.paidAmount, 0);
+    bd.innerHTML = `
+      <div class="group-breakdown-card">
+        <div class="group-breakdown-head"><span>${posIconHtml(escHtml(posGuessIcon(groupFilter)))} ${escHtml(groupFilter)}の内訳 <small>${monthLabel(YEAR, MONTH)}・${rowsAll}件</small></span>
+          <button type="button" class="group-breakdown-close" onclick="setGroupFilter('')">× 絞り込みをやめる</button></div>
+        <div class="gb-row gb-head"><span>品物</span><span>数量</span><span>金額</span><span>うち支払い済み</span></div>
+        ${rows.map(x => `<div class="gb-row"><span>${escHtml(x.label)}</span><span class="gb-strong">${escHtml(qtyText(x.qty, x.unit))}</span><span class="gb-strong">${formatYen(x.amount)}</span><span class="gb-muted">${escHtml(qtyText(x.paidQty, x.unit))}<br>${formatYen(x.paidAmount)}</span></div>`).join('')}
+        <div class="gb-row gb-total"><span>合計</span><span></span><span class="gb-strong">${formatYen(sum)}</span><span class="gb-muted">${rowsPaid}件<br>${formatYen(paidSum)}</span></div>
+        <p class="group-breakdown-note">下の表は、${escHtml(groupFilter)}が入っている行だけになっています（ほかの品物も同じ行なら一緒に出ます）</p>
+      </div>`;
   }
 
   function renderTable() {
@@ -2133,6 +2228,7 @@
     const displayEntries = getDisplayEntries();
     table.style.display = entries.length ? 'table' : 'none';
     document.getElementById('entryTbody').innerHTML = displayEntries.map(rowHTML).join('');
+    renderGroupFilter();
     if (!entries.length) {
       document.getElementById('loadingState').style.display = 'block';
       document.getElementById('loadingState').textContent = 'まだ行がありません。「＋行を追加」から始めましょう。';
@@ -6026,14 +6122,22 @@
         </div>`;
     };
     const active = items.filter(x => !x.stopped);
-    const stopped = items.filter(x => x.stopped);
+    // 販売中のものと同じ名前の停止中の商品（昔の品物など）は出さない。停止中どうしで同じ名前も1つだけ（2027-01-02）
+    const nameKey = x => setNormalizeName(x.name);
+    const seen = new Set(active.map(nameKey));
+    const stopped = items.filter(x => x.stopped).filter(x => {
+      const k = nameKey(x);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
     return `
       <div class="set-existing">
         <div class="set-existing-head">「${escHtml(groupLabel)}」にすでにある商品 <small>同じものを二重に作らないよう確認してください</small></div>
         <div class="set-existing-label">✅ 販売中（${active.length}）<small>押すと値段・名前を直せます</small></div>
         ${active.length ? `<div class="set-mini-grid">${active.map(tile).join('')}</div>` : '<p class="pos-step-note">ありません</p>'}
         ${stopped.length ? `
-        <div class="set-existing-label stopped">⏸ 販売停止中（${stopped.length}）<small>使うなら新しく作らず「▶ 再開」</small></div>
+        <div class="set-existing-label stopped">⏸ 販売停止中（${stopped.length}）<small>使うなら新しく作らず「▶ 再開」（販売中と同じ名前のものは出していません）</small></div>
         <div class="set-mini-grid">${stopped.map(tile).join('')}</div>` : ''}
       </div>`;
   }
