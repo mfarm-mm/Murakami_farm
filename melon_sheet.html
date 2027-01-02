@@ -1253,11 +1253,22 @@
     .pos-role-idle-box { text-align: center; padding: 24px; }
     .pos-role-idle-open { display: block; width: 260px; padding: 18px; border: none; border-radius: 14px; background: #e8710a; color: #fff; font-size: 20px; font-weight: 900; font-family: inherit; cursor: pointer; }
     .pos-role-idle-logout { display: block; width: 260px; margin-top: 14px; padding: 10px; border: 1px solid #ccc; border-radius: 10px; background: #fff; color: #777; font-size: 14px; font-family: inherit; cursor: pointer; }
-    /* 追加の画面の「すでにある商品」：再開・開くボタン（2026-12-31） */
-    .set-existing-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
-    .set-existing-btns { display: flex; gap: 6px; flex-shrink: 0; }
-    .set-existing-btns .set-small-btn { padding: 6px 10px; font-size: 13px; }
-    .set-resume-btn { background: #2e5c28; color: #fff; border-color: #2e5c28; }
+    /* 追加の画面の「すでにある商品」（2027-01-02 作り直し） */
+    .set-existing { background: #fff; border: 1px solid #dce9dc; border-radius: 14px; padding: 12px 12px 4px; margin-bottom: 16px; }
+    .set-existing-head { font-size: 15px; font-weight: 900; color: #2e5c28; margin-bottom: 8px; }
+    .set-existing-head small, .set-existing-label small { display: block; font-size: 12px; font-weight: 600; color: #888; }
+    .set-existing-label { font-size: 14px; font-weight: 800; color: #2e5c28; margin: 8px 0 10px; }
+    .set-existing-label.stopped { color: #777; border-top: 1px dashed #ddd; padding-top: 10px; }
+    .set-mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin-bottom: 10px; }
+    .set-mini-tile { position: relative; background: #f3f8f1; border: 2px solid #dce9dc; border-radius: 12px; padding: 12px 4px 8px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+    .set-mini-big { font-size: 18px; font-weight: 900; color: #1f3d1a; line-height: 1.2; word-break: break-all; }
+    .set-mini-sub { font-size: 12px; font-weight: 700; color: #2e5c28; }
+    .set-mini-tile.is-stopped { background: #f1f1f1; border-color: #d6d6d6; border-style: dashed; }
+    .set-mini-tile.is-stopped .set-mini-big, .set-mini-tile.is-stopped .set-mini-sub { color: #999; }
+    .set-mini-resume { margin-top: 6px; padding: 6px 10px; border: none; border-radius: 8px; background: #2e5c28; color: #fff; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; }
+    .set-mini-tile .pos-grade-badge, .set-mini-tile .pos-weight-badge { font-size: 11px; padding: 1px 6px; }
+    .set-mini-tile.grade-museNbetsu .pos-grade-badge { background: #8d6e63; }
+    .set-mini-tile.grade-wakeari .pos-grade-badge { background: #c62828; }
     /* 量り売りの目印（区分のラベルと反対側の右上）・大根の絵（2026-12-31） */
     .pos-weight-badge { position: absolute; top: -9px; right: -4px; font-size: 12px; font-weight: 900; border-radius: 10px; padding: 2px 8px; color: #fff; background: #e8710a; }
     .pos-svg-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; display: inline-block; }
@@ -5699,18 +5710,7 @@
 
   function setAddSize() {
     const isCount = setDraft.sellWay === 'count';
-    const same = customItems.filter(it => it.category === setDraft.cat && it.group_label === setDraft.groupLabel);
-    const existingHtml = same.length ? `
-      <div class="set-confirm-card" style="margin-bottom:14px;text-align:left;">
-        <div class="set-confirm-sub"><b>「${escHtml(setDraft.groupLabel)}」ですでにある商品</b>（同じものを二重に作らないよう確認してください）</div>
-        ${same.map(it => `<div class="set-confirm-sub set-existing-row">
-          <span>・${escHtml(customItemName(it))}（${escHtml(setSellWayLabel(it.unit))}）${it.active ? '' : '<b>販売停止中</b>'}</span>
-          <span class="set-existing-btns">
-            ${it.active ? '' : `<button type="button" class="set-small-btn set-resume-btn" onclick="setResumeItem('${it.id}')">▶ 再開する</button>`}
-            <button type="button" class="set-small-btn" onclick="setPush(() => setItemDetail('c:${it.id}'))">開く</button>
-          </span>
-        </div>`).join('')}
-      </div>` : '';
+    const existingHtml = setExistingHtml(setDraft.cat, setDraft.groupLabel);
     setShow(`${setDraft.groupLabel}：サイズ・規格`, `${existingHtml}
       <div class="set-field">
         <label>サイズ（ボタンから選ぶ）</label>
@@ -6008,16 +6008,50 @@
     setRerender();
   }
 
-  // 追加の画面の「すでにある商品」から、販売停止中のものを再開する（2026-12-31）
-  async function setResumeItem(id) {
-    const it = setFindItem(id);
-    if (!it) return;
-    if (!confirm(`「${customItemName(it)}」の販売を再開します。会計や表の入力画面に、また出るようになります。よろしいですか？`)) return;
-    const { error } = await supabaseClient.from('ec_items').update({ active: true }).eq('id', it.id);
-    if (error) { alert('再開に失敗しました。'); console.error(error); return; }
-    it.active = true;
-    renderCustomItemTable();
-    alert('販売を再開しました。値段がいまと違うときは「開く」から直せます。');
+  // 追加の画面の「すでにある商品」：会計と同じ見た目の小さなタイルで、販売中／販売停止中に分けて見せる（2027-01-02 作り直し）
+  // 元からある品物（S・M・L など）も含める。販売中は押すとその商品の画面、販売停止中は「▶ 再開」
+  function setExistingHtml(cat, groupLabel) {
+    const items = setCatalogItems().filter(x => x.cat === cat && x.groupLabel === groupLabel);
+    if (!items.length) return '';
+    const tile = x => {
+      const grade = posSkuGrade(x.sku);
+      const weight = isMeasuredUnit(x.unit);
+      return `
+        <div class="set-mini-tile ${x.stopped ? 'is-stopped' : ''} ${SET_GRADE_STYLE[grade] || ''}" onclick="setPush(() => setItemDetail('${x.ref}'))">
+          ${grade ? `<span class="pos-grade-badge">${escHtml(grade)}</span>` : ''}
+          ${weight && !x.stopped ? '<span class="pos-weight-badge">⚖️量り売り</span>' : ''}
+          <span class="set-mini-big">${escHtml(posSkuTileLabel(x.sku, items.length))}</span>
+          <span class="set-mini-sub">${escHtml(x.priceLabel)}</span>
+          ${x.stopped ? `<button type="button" class="set-mini-resume" onclick="event.stopPropagation(); setResumeRef('${x.ref}')">▶ 再開</button>` : ''}
+        </div>`;
+    };
+    const active = items.filter(x => !x.stopped);
+    const stopped = items.filter(x => x.stopped);
+    return `
+      <div class="set-existing">
+        <div class="set-existing-head">「${escHtml(groupLabel)}」にすでにある商品 <small>同じものを二重に作らないよう確認してください</small></div>
+        <div class="set-existing-label">✅ 販売中（${active.length}）<small>押すと値段・名前を直せます</small></div>
+        ${active.length ? `<div class="set-mini-grid">${active.map(tile).join('')}</div>` : '<p class="pos-step-note">ありません</p>'}
+        ${stopped.length ? `
+        <div class="set-existing-label stopped">⏸ 販売停止中（${stopped.length}）<small>使うなら新しく作らず「▶ 再開」</small></div>
+        <div class="set-mini-grid">${stopped.map(tile).join('')}</div>` : ''}
+      </div>`;
+  }
+
+  // 販売停止中の商品を再開する（追加商品も、元からある品物も）
+  async function setResumeRef(ref) {
+    const x = setCatalogFind(ref);
+    if (!x) return;
+    if (!confirm(`「${x.name}」の販売を再開します。会計や表の入力画面に、また出るようになります。よろしいですか？`)) return;
+    if (x.sku.type === 'custom') {
+      const { error } = await supabaseClient.from('ec_items').update({ active: true }).eq('id', x.sku.ci.id);
+      if (error) { alert('再開に失敗しました。'); console.error(error); return; }
+      x.sku.ci.active = true;
+      renderCustomItemTable();
+    } else {
+      await savePosTileSetting(`sku:${x.sku.it.qtyKey}`, { hidden: false });
+    }
+    alert('販売を再開しました。値段がいまと違うときは、その商品を押して直せます。');
     setRerender();
   }
 
